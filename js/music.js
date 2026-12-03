@@ -310,26 +310,27 @@ export function drum(id, atTime, vel = 1) {
 }
 
 // ---------- SVG: вертикальный гриф (как в видео-уроках: толстая струна слева, лады идут вниз) ----------
-export function fretboardVerticalSVG({ tuning = TUNINGS.guitar.strings, frets = 12, marks = [], activeStrings = [], activeColor = '#ffb547' } = {}) {
+export function fretboardVerticalSVG({ tuning = TUNINGS.guitar.strings, frets = 12, startFret = 0, marks = [], activeStrings = [], activeColor = '#ffb547', big = false } = {}) {
   const n = tuning.length;
   const sp = n > 4 ? 34 : 42;
   const x0 = 34, y0 = 46, fh = 46;
   const W = x0 * 2 + sp * (n - 1);
-  const H = y0 + fh * frets + 14;
+  const cnt = frets - startFret; // показываем лады startFret..frets (крупный режим — только нужное окно)
+  const H = y0 + fh * cnt + 14;
   const sx = (s) => x0 + (n - s) * sp; // s=1 тонкая → справа
-  const fy = (f) => y0 + f * fh;
-  const noteY = (f) => (f === 0 ? y0 - 20 : fy(f) - fh / 2);
+  const fy = (f) => y0 + (f - startFret) * fh;
+  const noteY = (f) => (f === 0 || f < startFret ? y0 - 20 : fy(f) - fh / 2);
   let o = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
-  o += `<rect x="${x0 - 14}" y="${y0}" width="${sp * (n - 1) + 28}" height="${fh * frets}" rx="6" fill="#2b2119"/>`;
+  o += `<rect x="${x0 - 14}" y="${y0}" width="${sp * (n - 1) + 28}" height="${fh * cnt}" rx="6" fill="#2b2119"/>`;
   const inl = [3, 5, 7, 9, 15, 17, 19, 21];
   const mid = x0 + (sp * (n - 1)) / 2;
-  for (let f = 1; f <= frets; f++) {
+  for (let f = Math.max(1, startFret + 1); f <= frets; f++) {
     if (inl.includes(f)) o += `<circle cx="${mid}" cy="${fy(f) - fh / 2}" r="5" fill="#4a3a2c"/>`;
     if (f === 12) o += `<circle cx="${mid - sp}" cy="${fy(f) - fh / 2}" r="5" fill="#4a3a2c"/><circle cx="${mid + sp}" cy="${fy(f) - fh / 2}" r="5" fill="#4a3a2c"/>`;
   }
-  for (let f = 0; f <= frets; f++) {
+  for (let f = startFret; f <= frets; f++) {
     o += `<line x1="${x0 - 14}" y1="${fy(f)}" x2="${x0 + sp * (n - 1) + 14}" y2="${fy(f)}" stroke="${f === 0 ? '#e8dccb' : '#7d6a58'}" stroke-width="${f === 0 ? 6 : 2}"/>`;
-    if (f > 0) o += `<text x="8" y="${fy(f) - fh / 2 + 4}" fill="#6f6458" font-size="11" font-family="sans-serif">${f}</text>`;
+    if (f > startFret) o += `<text x="8" y="${fy(f) - fh / 2 + 4}" fill="${big ? '#a89a8b' : '#6f6458'}" font-size="${big ? 15 : 11}" font-weight="${big ? 700 : 400}" font-family="sans-serif">${f}</text>`;
   }
   for (let s = 1; s <= n; s++) {
     const act = activeStrings.includes(s);
@@ -339,7 +340,7 @@ export function fretboardVerticalSVG({ tuning = TUNINGS.guitar.strings, frets = 
     o += `<text x="${sx(s)}" y="12" fill="${act ? activeColor : '#a89a8b'}" font-size="12" font-weight="800" text-anchor="middle" font-family="sans-serif">${noteName(tuning[s - 1])}</text>`;
   }
   for (const m of marks) {
-    if (m.f > frets || m.mute) continue;
+    if (m.f > frets || m.mute || (m.f !== 0 && m.f < startFret)) continue;
     const cx = sx(m.s), cy = noteY(m.f), r = m.r || 13, op = m.opacity ?? 1;
     if (m.ring) o += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${m.color}" stroke-width="2.5" stroke-dasharray="${m.dash ? '4 3' : ''}" opacity="${op}"/>`;
     else {

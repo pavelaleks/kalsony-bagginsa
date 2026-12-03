@@ -152,11 +152,9 @@ export function renderPlayer(view, song, onMeta = null) {
         <p class="muted small">Откроется лист с нотами — нажмите «Сохранить PDF» и выберите «Сохранить как PDF». На iPhone: «Поделиться» → «Напечатать» → в превью «Поделиться» → «Сохранить в Файлы». MIDI открывается в GarageBand, Cubase и т.п. — можно сделать свою минусовку.</p>
       </div>
       <div class="card grid">
-        <h3>Моя готовность</h3>
-        <div class="row">
-          <select id="readiness">${READINESS.map((r, i) => `<option value="${i}">${r}</option>`).join('')}</select>
-        </div>
-        <div class="muted small" id="bestInfo"></div>
+        <h3>Ссылка и заметки</h3>
+        <select id="readiness" hidden>${READINESS.map((r, i) => `<option value="${i}">${r}</option>`).join('')}</select>
+        <div id="bestInfo" hidden></div>
         <label class="field">Ссылка на Songsterr
           <input type="url" id="songsterr" placeholder="https://www.songsterr.com/a/wsa/..." value="${esc(ss.songsterr)}"/>
         </label>
@@ -268,6 +266,7 @@ export function renderPlayer(view, song, onMeta = null) {
   }
   function updStageLayout() {
     $('stage').classList.toggle('vertical', isVertical());
+    $('stage').classList.toggle('neck-zoom', neckZoom);
     fitStage();
   }
   // Телефон: сцена («Фокус») или окно нот («Табы») занимают ровно экран до панели транспорта,
@@ -585,6 +584,9 @@ export function renderPlayer(view, song, onMeta = null) {
     return ans;
   };
   let lastChordIdx = -2, lastBarIdx = -2, lastBeatNum = -2;
+  // «Гриф крупно» — тап по грифу
+  let neckZoom = localStorage.getItem('kb-neck-zoom') === '1';
+  let zoomWin = null;
   // Крупный отсчёт «4-3-2-1» только в такте перед вступлением выбранной партии
   function updCountdown(bar, bn) {
     const el = $('countBig');
@@ -690,7 +692,20 @@ export function renderPlayer(view, song, onMeta = null) {
     }
     const maxFret = Math.max(0, ...timeline.map((x) => Math.max(...x.notes.map((n) => n.f || 0))));
     const vertical = isVertical();
-    const frets = Math.min(24, Math.max(vertical ? 7 : el.clientWidth < 520 ? 7 : 12, maxFret + 1));
+    let frets = Math.min(24, Math.max(vertical ? 7 : el.clientWidth < 520 ? 7 : 12, maxFret + 1));
+    let startFret = 0;
+    if (neckZoom) {
+      // «Гриф крупно»: только лады, где партия играет сейчас и в ближайшие такты (окно не дёргается без нужды)
+      const tick = curTick(), span = (bars[0] ? bars[0].end - bars[0].start : TPQ * 4);
+      const near = timeline.filter((x) => x.tick > tick - span && x.tick < tick + span * 2).flatMap((x) => x.notes.map((n) => n.f)).filter((f) => f > 0);
+      const lo = near.length ? Math.min(...near) : 1, hi = near.length ? Math.max(...near) : 4;
+      if (!zoomWin || lo < zoomWin.from + 1 || hi > zoomWin.to - 1 || zoomWin.to - zoomWin.from > Math.max(5, hi - lo + 3)) {
+        const from = Math.max(0, lo - 1);
+        zoomWin = { from, to: Math.min(24, Math.max(from + 5, hi + 1)) };
+      }
+      startFret = zoomWin.from;
+      frets = zoomWin.to;
+    }
     const marks = [];
     // форма текущего аккорда (призрачно) — только для 6-струнной гитары
     if (tuning.length === 6 && chordEv && role !== 'lead') {
@@ -711,8 +726,8 @@ export function renderPlayer(view, song, onMeta = null) {
     cur?.notes.forEach((n) => n.s && marks.push({ s: n.s, f: n.f, color, r: 14, glow: true, label: n.dead ? '×' : noteName(n.midi) }));
     const activeStrings = (cur?.notes || []).map((n) => n.s).filter(Boolean);
     el.innerHTML = vertical
-      ? `<div class="vneck">${fretboardVerticalSVG({ tuning, frets, marks, activeStrings, activeColor: color })}</div>`
-      : `<div class="fb-wrap">${fretboardSVG({ tuning, frets, marks, activeStrings, activeColor: color })}</div>`;
+      ? `<div class="vneck">${fretboardVerticalSVG({ tuning, frets, startFret, big: neckZoom, marks, activeStrings, activeColor: color })}</div>`
+      : `<div class="fb-wrap">${fretboardSVG({ tuning, frets, startFret, marks, activeStrings, activeColor: color })}</div>`;
   }
 
   // бегущая лента (как в видео-уроках): неподвижная линия, ноты едут справа налево
@@ -1151,9 +1166,19 @@ export function renderPlayer(view, song, onMeta = null) {
   $('btnPlay').addEventListener('click', playPauseWithSound);
   // Руки заняты инструментом: на телефоне тап по любому свободному месту сцены — играть / пауза.
   // Это прямой жест пользователя, поэтому звук стартует и на iOS.
+  // тап по грифу — крупно/обычно
+  $('viz').addEventListener('click', () => {
+    neckZoom = !neckZoom;
+    zoomWin = null;
+    localStorage.setItem('kb-neck-zoom', neckZoom ? '1' : '0');
+    updStageLayout();
+    currentBeatIdx = -2;
+    draw(true);
+    toast(neckZoom ? 'Гриф крупно — только нужные лады. Тап ещё раз — обычный вид' : 'Обычный гриф');
+  });
   $('stage').addEventListener('click', (e) => {
     if (!isMobile() || $('btnPlay').disabled) return;
-    if (e.target.closest('button, a, input, select, textarea, .chord-strip')) return;
+    if (e.target.closest('button, a, input, select, textarea, .chord-strip, .viz')) return;
     const stage = $('stage');
     stage.dataset.fx = pos.playing ? '❚❚' : '▶';
     stage.classList.remove('tapfx');

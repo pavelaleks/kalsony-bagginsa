@@ -3,34 +3,47 @@ import { getState, save, addMinutes, toast, esc } from './store.js';
 import { voicingsTab, circleTab, pentaTab, jamTab, riffsTab } from './learn-pro.js';
 import { TUNINGS, SCALES, CHORDS, NOTE_NAMES, NOTE_RU, noteName, fretboardSVG, chordDiagramSVG, chordMidis, strum, pluck, nameToPc, findChord } from './music.js';
 
-const TABS = [
-  ['riffs', '🎸 Риффы'],
-  ['jam', '🎷 Джем: блюз и джаз'],
-  ['penta', 'Пентатоника'],
-  ['voicings', 'Аккорды по грифу'],
-  ['circle', 'Круг квинт'],
-  ['chords', 'Основные аккорды'],
-  ['changes', 'Смена аккордов'],
-  ['fretboard', 'Гриф и лады'],
-  ['quiz', 'Тренажёр нот'],
-  ['bass', 'Басовые ходы'],
+// Разделы «Учёбы»: главный экран — плитки по группам, раздел открывается целиком (без боковой прокрутки вкладок)
+const GROUPS = [
+  ['Играть', [
+    ['riffs', '🎸', 'Риффы', 'Знаменитые риффы с настоящими табами'],
+    ['jam', '🎷', 'Джем', 'Блюз, джаз, рок под аккомпанемент'],
+    ['penta', '🎯', 'Пентатоника', '5 позиций и упражнения'],
+  ]],
+  ['Аккорды', [
+    ['voicings', '🖐', 'Аккорды по грифу', 'Любой аккорд во всех позициях'],
+    ['chords', '🎵', 'Основные аккорды', 'Аппликатуры и звук'],
+    ['changes', '⏱', 'Смена аккордов', 'Минута на пару аккордов'],
+    ['circle', '⭕', 'Круг квинт', 'Аккорды тональности'],
+  ]],
+  ['Гриф и ноты', [
+    ['fretboard', '🎼', 'Гриф и лады', 'Ноты и гаммы на грифе'],
+    ['quiz', '🧠', 'Тренажёр нот', 'Найди ноту на время'],
+    ['bass', '🎸', 'Басовые ходы', 'Тоника, квинта, подходы'],
+  ]],
 ];
+const ALL = GROUPS.flatMap(([, items]) => items);
 
-export function renderLearn(view, tab = 'fretboard') {
-  if (!TABS.some(([id]) => id === tab)) tab = 'riffs';
+export function renderLearn(view, tab) {
+  const item = ALL.find(([id]) => id === tab);
+  if (!item) {
+    view.innerHTML = `
+      <div class="page-head"><div><h1>Учёба</h1></div></div>
+      ${GROUPS.map(([g, items]) => `
+        <h3 class="learn-group">${g}</h3>
+        <div class="learn-tiles">${items.map(([id, ico, name, desc]) => `
+          <a class="card learn-tile" href="#/learn/${id}"><span class="lt-ico">${ico}</span><b>${name}</b><small>${desc}</small></a>`).join('')}
+        </div>`).join('')}`;
+    return null;
+  }
   view.innerHTML = `
-    <div class="page-head">
-      <div><h1>Учёба</h1><p class="muted">Короткие ежедневные упражнения — 5–10 минут в день дают больше, чем час раз в неделю.</p></div>
+    <div class="page-head learn-head">
+      <a class="btn ghost small back" href="#/learn" aria-label="Назад к учёбе">←</a>
+      <div style="min-width:0"><h1>${item[2]}</h1></div>
     </div>
-    <div class="tabs" id="learnTabs" style="margin-bottom:16px">${TABS.map(([id, n]) => `<button data-t="${id}" class="${id === tab ? 'on' : ''}">${n}</button>`).join('')}</div>
     <div id="learnBody" class="learn-grid"></div>`;
-  view.querySelector('#learnTabs').onclick = (e) => {
-    const t = e.target.dataset.t;
-    if (t) location.hash = '#/learn/' + t;
-  };
   const body = view.querySelector('#learnBody');
   const fn = { fretboard, quiz, chords, changes, bass, voicings: voicingsTab, circle: circleTab, penta: pentaTab, jam: jamTab, riffs: riffsTab }[tab];
-  view.querySelector(`#learnTabs [data-t="${tab}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
   return fn(body) || null;
 }
 

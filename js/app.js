@@ -2,9 +2,7 @@ import { loadLineup, loadCatalog, files, getState, save, songState, streak, toas
 import { renderPlayer } from './player.js';
 import { renderLearn } from './learn.js';
 import { renderDrums } from './drums.js';
-import { renderProgress } from './progress.js';
 import { renderTuner } from './tuner.js';
-import { bandReadiness } from './sync.js';
 import { unlock, isUnlocked, rememberInvite, pendingInvite, lastError } from './bandlock.js';
 
 const view = document.getElementById('view');
@@ -30,14 +28,6 @@ async function renderSongs(alive = () => true) {
   let last = null;
   try { last = JSON.parse(localStorage.getItem('kb-last') || 'null'); } catch {}
   if (last && !visible.some((x) => x.id === last.id)) last = null;
-  const mins = Math.round(st.days[today()] || 0);
-  const goal = st.profile.dailyGoal || 20;
-  const lineup = lineupPre;
-  const myRole = st.profile.role;
-  // «Задание дня»: песня, где моя готовность ниже всего
-  const pick = songs
-    .map((s) => ({ s, r: songState(s.id).readiness[myRole] ?? 0 }))
-    .sort((a, b) => a.r - b.r)[0];
   view.innerHTML = `
     <div class="page-head">
       <div><h1>Песни группы</h1><p class="muted">Настоящие табы с Songsterr: каждая партия отдельно, с аккордами и грифом.</p></div>
@@ -64,18 +54,6 @@ async function renderSongs(alive = () => true) {
       <a class="card quick" href="#/learn/jam"><b>🎷</b>Джем</a>
       <a class="card quick" href="#/learn/voicings"><b>🖐</b>Аккорды</a>
     </div>
-    <div class="today" style="grid-template-columns:1fr">
-      <div class="card mission">
-        <div class="ring" style="--p:${Math.min(100, (mins / goal) * 100)}"><span>${mins}<small class="muted">/${goal}</small></span></div>
-        <div class="grid" style="gap:6px">
-          <h2>Сегодня ${mins >= goal ? '— цель выполнена 🔥' : `— ещё ${goal - mins} мин`}</h2>
-          ${pick ? `<p class="muted">Задание дня: <b style="color:var(--text)">${esc(pick.s.title)}</b> — выберите свою партию и включите «Разгон», пройдите хотя бы 2 ступени.</p>
-          <div class="row"><a class="btn small primary" href="#/song/${encodeURIComponent(pick.s.id)}">Начать</a><a class="btn small" href="#/learn">5 мин тренажёр нот</a></div>` : ''}
-        </div>
-      </div>
-    </div>
-
-
     <div class="import-zone card" id="importZone" hidden>
       <div class="row"><h2>Добавить песню</h2><span class="spacer"></span><button class="btn small ghost" id="closeImport">✕</button></div>
       <p class="muted small">На Songsterr откройте песню → меню «⋯» / Export → <b>Guitar Pro</b>. Перетащите файл сюда или выберите.
@@ -154,9 +132,6 @@ async function renderSongs(alive = () => true) {
   }));
 }
 function songCard(s) {
-  const ss = songState(s.id);
-  const band = bandReadiness(s.id);
-  const lv = (r) => Math.max(ss.readiness[r] ?? 0, band[r] ?? 0);
   return `<a class="card song-card" href="#/song/${encodeURIComponent(s.id)}">
     <div>
       <div class="title">${esc(s.title)}</div>
@@ -166,10 +141,7 @@ function songCard(s) {
       ${s.demo ? '<span class="tag demo">демо</span>' : ''}${s.source ? `<span class="tag" style="color:var(--good)">${esc(s.source)}</span>` : ''}${s.local ? '<span class="tag">на этом устройстве</span>' : ''}
       ${s.key ? `<span class="tag">тональность ${esc(s.key)}</span>` : ''}${s.tempo ? `<span class="tag">${s.tempo} BPM</span>` : ''}
     </div>
-    <div>
-      <div class="readiness">${ROLES.map((r) => `<div class="role-${r.id}" title="${r.name}: ${READINESS[lv(r.id)]}"><i style="transform:scaleX(${lv(r.id) / 4})"></i></div>`).join('')}</div>
-      <div class="row small muted" style="margin-top:6px;justify-content:space-between"><span>готовность группы</span>${s.local ? `<button class="btn small ghost" data-del="${esc(s.id)}">Удалить</button>` : ''}</div>
-    </div>
+    ${s.local ? `<div class="row"><span class="spacer"></span><button class="btn small ghost" data-del="${esc(s.id)}">Удалить</button></div>` : ''}
   </a>`;
 }
 async function importFiles(list) {
@@ -246,13 +218,8 @@ async function route() {
   else if (page === 'learn') cleanup = renderLearn(view, arg);
   else if (page === 'drums') cleanup = renderDrums(view);
   else if (page === 'tuner') cleanup = renderTuner(view);
-  else if (page === 'progress') cleanup = renderProgress(view);
+  else if (page === 'progress') { location.hash = '#/songs'; return; }
   else await renderSongs(() => my === routeId);
-  updStreak();
-}
-function updStreak() {
-  const n = streak();
-  document.getElementById('navStreak').innerHTML = `<b>🔥 ${n}</b>${n % 10 === 1 && n % 100 !== 11 ? 'день' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'дня' : 'дней'} подряд`;
 }
 // Перетаскивание файлов: обработчики вешаются один раз и работают только на странице песен
 const songsZone = () => view.querySelector('#importZone');
@@ -312,7 +279,6 @@ function unlockMedia() {
 ['touchend', 'click', 'keydown'].forEach((t) => document.addEventListener(t, unlockMedia, { capture: true, passive: true }));
 
 window.addEventListener('hashchange', route);
-window.addEventListener('kb:progress', updStreak);
 route();
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {

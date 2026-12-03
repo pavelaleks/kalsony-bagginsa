@@ -3,7 +3,7 @@
 //  1) файлы с меткой версии (?v=…), шрифты, звуковой банк, alphaTab — из кэша (они не меняются);
 //  2) данные песен (songs/…) — сразу из кэша, свежая версия подтягивается в фоне;
 //  3) страница и всё остальное — сначала сеть (до 3 с), иначе кэш.
-const CACHE = 'kb-v17';
+const CACHE = 'kb-v19';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'vendor/alphatab/alphaTab.min.js', 'vendor/alphatab/font/Bravura.woff2', 'vendor/alphatab/font/Bravura.woff',

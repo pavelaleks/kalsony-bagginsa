@@ -6,7 +6,7 @@ import { voicings, parseChord, QUALITIES, QUALITY_ORDER, CIRCLE, keyName, diaton
 import { createJam, blues12, twoFiveOne } from './jam.js';
 
 const KEYS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
-const keyChips = (id, sel) => `<div class="chips scroll" id="${id}">${KEYS.map((k) => `<button class="chip ${k === sel ? 'on' : ''}" data-k="${k}">${k}</button>`).join('')}</div>`;
+const keyChips = (id, sel) => `<div class="chips key-grid" id="${id}">${KEYS.map((k) => `<button class="chip ${k === sel ? 'on' : ''}" data-k="${k}">${k}</button>`).join('')}</div>`;
 const onChips = (el, attr, fn) => el.addEventListener('click', (e) => {
   const b = e.target.closest(`[data-${attr}]`);
   if (!b) return;
@@ -36,7 +36,7 @@ export function voicingsTab(body) {
     <div class="card grid">
       <div class="muted small">Тоника</div>${keyChips('vRoot', root)}
       <div class="muted small">Тип аккорда</div>
-      <div class="chips scroll" id="vQual">${QUALITY_ORDER.map((k) => `<button class="chip ${k === q ? 'on' : ''}" data-q="${k}">${k || 'мажор'}</button>`).join('')}</div>
+      <div class="chips qual-grid" id="vQual">${QUALITY_ORDER.map((k) => `<button class="chip ${k === q ? 'on' : ''}" data-q="${k}">${k || 'мажор'}</button>`).join('')}</div>
       <div class="row small muted">Из ваших песен: <span class="chips" id="vSongs">${fromSongs.map((n) => `<button class="chip" data-n="${n}">${n}</button>`).join('')}</span></div>
     </div>
     <div class="card grid">
