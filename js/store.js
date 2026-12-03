@@ -1,3 +1,4 @@
+import { hasSpaces, loadSpaceSongs } from './spaces.js';
 // Хранение: импортированные файлы — IndexedDB, настройки и прогресс — localStorage.
 
 const DB_NAME = 'kb-band';
@@ -143,10 +144,10 @@ export async function loadCatalog() {
       return [];
     }
   };
-  const [pub, band, priv] = await Promise.all([get('songs/index.json'), get('songs/band/index.json'), get('songs/private/index.json')]);
+  const [pub, band, priv, mine] = await Promise.all([get('songs/index.json'), get('songs/band/index.json'), get('songs/private/index.json'), hasSpaces() ? loadSpaceSongs() : []]);
   // одна и та же песня может быть и в личной папке (без шифрования), и в общей зашифрованной — берём первую
   const seen = new Set();
-  return [...priv, ...band, ...pub].filter((s) => !seen.has(s.id) && seen.add(s.id));
+  return [...priv, ...band, ...pub, ...mine].filter((s) => !seen.has(s.id) && seen.add(s.id));
 }
 export const roleName = (id) => ROLES.find((r) => r.id === id)?.name || id;
 export const READINESS = ['не начинал', 'разбираю', 'медленно', 'в темпе', 'на сцене'];

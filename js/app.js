@@ -3,7 +3,8 @@ import { renderPlayer } from './player.js';
 import { renderLearn } from './learn.js';
 import { renderDrums } from './drums.js';
 import { renderTuner } from './tuner.js';
-import { isLeader, renderLeader, uploadSongForBand } from './leader.js';
+import { isLeader, renderLeader, uploadSong, uploadTargets, applyTransfer } from './leader.js';
+import { parseInvite, joinSpace, hasSpaces, mySpace } from './spaces.js';
 import { unlock, isUnlocked, rememberInvite, pendingInvite, lastError } from './bandlock.js';
 
 const view = document.getElementById('view');
@@ -15,7 +16,29 @@ async function allSongs() {
   const ids = new Set(demo.map((x) => x.id));
   // песня, добавленная руководителем, хранится локально, пока не появится в общем списке
   local.filter((f) => ids.has(f.id)).forEach((f) => files.del(f.id).catch(() => {}));
-  return [...demo, ...local.filter((f) => !ids.has(f.id)).map((f) => ({ id: f.id, title: f.title, artist: f.artist, format: f.format, local: !f.band, uploading: !!f.band, added: f.added }))];
+  return [...demo, ...local.filter((f) => !ids.has(f.id)).map((f) => ({ id: f.id, title: f.title, artist: f.artist, format: f.format, local: !f.band, uploading: !!f.band, added: f.added, space: f.space, spaceName: f.spaceName, personal: !!f.space }))];
+}
+
+// Любая ссылка: приглашение группы, личная (s.…), мастер-ссылка руководителя или перенос на значок (t.…)
+async function acceptInvite(text) {
+  const t = String(text || '').trim();
+  const tm = /(?:^|#\/join\/)t\.([A-Za-z0-9_-]+)/.exec(t);
+  if (tm) {
+    let d;
+    try { d = applyTransfer(tm[1]); } catch { return { ok: false, msg: 'Ссылка для переноса повреждена — скопируйте её снова' }; }
+    if (d.b) { rememberInvite(d.b); await unlock(d.b).catch(() => false); }
+    return { ok: true, msg: 'Перенесено: табы группы' + (d.t ? ', режим руководителя' : '') + (Object.keys(d.k || {}).length ? ', личные песни' : '') + ' ✓' };
+  }
+  const inv = parseInvite(t);
+  if (inv) {
+    const r = await joinSpace(inv);
+    if (r.ok === false) return { ok: false, msg: 'Ссылка не подошла — возможно, её отозвали. Попросите новую.' };
+    return { ok: true, msg: r.master ? `Мастер-ссылка: ваши песни и ссылки людей (${r.people}) восстановлены 🗝` : r.ok ? 'Готово! Ваши песни открыты 🎸' : 'Нет интернета — песни появятся, когда будет сеть' };
+  }
+  rememberInvite(t); // запомним, даже если сейчас нет сети — проверим, как появится
+  const ok = await unlock(t).catch(() => false);
+  if (ok) precacheBand();
+  return { ok, msg: ok ? 'Табы группы открыты 🎸' : lastError === 'offline' || !navigator.onLine ? 'Нет интернета. Подключитесь и попробуйте ещё раз.' : lastError === 'nodata' ? 'Сайт не ответил. Попробуйте ещё раз через минуту.' : 'Ссылка не подошла. Скопируйте её целиком из закрепа в чате группы.' };
 }
 
 // ---------- Песни ----------
@@ -23,17 +46,30 @@ async function renderSongs(alive = () => true) {
   const st = getState();
   // всё нужное грузим параллельно, а не по очереди
   const [allList, unlockedNow, lineupPre] = await Promise.all([allSongs(), isUnlocked(), loadLineup()]);
-  const locked = allList.some((x) => x.encrypted) && !unlockedNow;
+  const bandLocked = allList.some((x) => x.encrypted) && !unlockedNow;
+  const mine = hasSpaces();
+  const locked = bandLocked && !mine; // человек только с личными песнями не видит замок группы
   if (!alive()) return;
-  if (!locked && allList.some((x) => x.encrypted)) precacheBand();
-  const visible = locked ? allList.filter((x) => !x.encrypted) : allList;
-  const songs = visible.filter((x) => x.category !== 'riff');
+  if (!bandLocked && allList.some((x) => x.encrypted)) precacheBand();
+  const visible = bandLocked ? allList.filter((x) => !x.encrypted) : allList;
+  const songs = visible.filter((x) => x.category !== 'riff' && !x.personal);
+  // личные песни — по пространствам: сначала «Только я», потом люди
+  const groups = new Map();
+  visible.filter((x) => x.personal).sort((a, b) => (b.space === mySpace()) - (a.space === mySpace())).forEach((x) => {
+    if (!groups.has(x.space)) groups.set(x.space, { name: x.spaceName || 'Личные', list: [] });
+    groups.get(x.space).list.push(x);
+  });
+  const showBand = !bandLocked || songs.length || !groups.size;
+  const bandHtml = showBand ? `<div class="row" style="margin:18px 0 10px"><h2>${groups.size ? 'Группа' : 'Репертуар'}</h2><span class="muted small">${plural(songs.length)}</span></div>
+    <div class="song-list">
+      ${songs.map((s) => songCard(s)).join('') || '<div class="empty">Пока пусто — добавьте первую песню</div>'}
+    </div>` : '';
   let last = null;
   try { last = JSON.parse(localStorage.getItem('kb-last') || 'null'); } catch {}
   if (last && !visible.some((x) => x.id === last.id)) last = null;
   view.innerHTML = `
     <div class="page-head">
-      <div><h1>Песни группы</h1><p class="muted">Настоящие табы с Songsterr: каждая партия отдельно, с аккордами и грифом.</p></div>
+      <div><h1>${bandLocked && groups.size ? 'Мои песни' : 'Песни группы'}</h1><p class="muted">Настоящие табы: каждая партия отдельно, с аккордами и грифом.</p></div>
       <div class="row">
         ${isLeader() ? '<a class="btn" href="#/leader" title="Кабинет руководителя">👑</a><button class="btn primary" id="btnImport">＋ Добавить песню</button>' : ''}
       </div>
@@ -55,28 +91,39 @@ async function renderSongs(alive = () => true) {
       <div class="row"><h2>Добавить песню</h2><span class="spacer"></span><button class="btn small ghost" id="closeImport">✕</button></div>
       <ol class="add-steps">
         <li>На Songsterr откройте песню → «⋯» (внизу справа) → <b>«Скачать таб»</b> → <b>Guitar Pro</b>. Файл сохранится в «Загрузки» / «Файлы».</li>
-        <li>Нажмите кнопку ниже и выберите этот файл.</li>
+        <li>Выберите, для кого песня, и нажмите кнопку ниже.</li>
       </ol>
+      <label class="up-for">Для кого: <select id="upFor"><option value="band">Вся группа</option></select></label>
       <label class="btn primary add-file">📂 Выбрать файл с песней<input type="file" id="fileInput" accept=".gp,.gp3,.gp4,.gp5,.gpx,.gp7,.musicxml,.xml,.mxl,.tex,.txt" multiple hidden/></label>
-      <p class="muted small">Песня зашифруется ключом группы и появится у всех через 1–2 минуты. Потом спрошу, кто что играет.</p>
+      <p class="muted small" id="upHint">Песня зашифруется ключом группы и появится у всех через 1–2 минуты. Потом спрошу, кто что играет.</p>
       <p class="small" id="upMsg"></p>
     </div>` : ''}
 
-    <div class="row" style="margin:18px 0 10px"><h2>Репертуар</h2><span class="muted small">${songs.length} ${songs.length % 10 === 1 && songs.length % 100 !== 11 ? 'песня' : [2, 3, 4].includes(songs.length % 10) && ![12, 13, 14].includes(songs.length % 100) ? 'песни' : 'песен'}</span></div>
-    <div class="song-list">
-      ${songs.map((s) => songCard(s)).join('') || '<div class="empty">Пока пусто — добавьте первую песню</div>'}
-    </div>
+    ${bandLocked ? '' : bandHtml}
+    ${[...groups.values()].map((g) => `
+    <div class="row" style="margin:18px 0 10px"><h2>${g.name === 'Только я' ? '🔒 Только я' : '👤 ' + esc(g.name)}</h2><span class="muted small">${plural(g.list.length)}</span></div>
+    <div class="song-list">${g.list.map((s) => songCard(s)).join('')}</div>`).join('')}
+    ${bandLocked ? bandHtml : ''}
+    ${!locked ? `<details class="more-invite"><summary class="muted small">🔑 Есть ещё ссылка-приглашение?</summary>
+      <form class="row" id="moreForm"><input type="text" id="morePass" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Вставьте ссылку" autocomplete="off" style="flex:1;min-width:200px"/><button class="btn">Открыть</button></form>
+      <p class="small" id="moreMsg"></p></details>` : ''}
   `;
+  view.querySelector('#moreForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const m = view.querySelector('#moreMsg');
+    m.textContent = 'Проверяю…';
+    const r = await acceptInvite(view.querySelector('#morePass').value);
+    m.textContent = r.msg;
+    if (r.ok) { toast(r.msg); renderSongs(); }
+  });
   const tryUnlock = async (text) => {
     const msg = view.querySelector('#unlockMsg');
     msg.style.color = 'var(--muted)';
     msg.textContent = 'Проверяю…';
-    const ok = await unlock(text);
-    if (ok) { toast('Табы группы открыты 🎸'); precacheBand(); renderSongs(); return; }
+    const r = await acceptInvite(text);
+    if (r.ok) { toast(r.msg); renderSongs(); return; }
     msg.style.color = 'var(--bad)';
-    msg.textContent = lastError === 'offline' ? 'Нет интернета. Подключитесь и попробуйте ещё раз.'
-      : lastError === 'nodata' ? 'Сайт не ответил. Попробуйте ещё раз через минуту.'
-      : 'Ссылка не подошла. Скопируйте её целиком из закрепа в чате группы.';
+    msg.textContent = r.msg;
   };
   view.querySelector('#unlockForm')?.addEventListener('submit', (e) => { e.preventDefault(); tryUnlock(view.querySelector('#bandPass').value); });
   view.querySelector('#pasteInvite')?.addEventListener('click', async () => {
@@ -91,6 +138,9 @@ async function renderSongs(alive = () => true) {
     view.querySelector('#btnImport').onclick = () => { zone.hidden = false; zone.scrollIntoView({ behavior: 'smooth' }); };
     view.querySelector('#closeImport').onclick = () => (zone.hidden = true);
     view.querySelector('#fileInput').onchange = (e) => importFiles([...e.target.files]);
+    const sel = view.querySelector('#upFor');
+    uploadTargets().then((ts) => { if (ts.length > 1) sel.innerHTML = ts.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join(''); else sel.closest('label').hidden = true; });
+    sel.onchange = () => { view.querySelector('#upHint').textContent = sel.value === 'band' ? 'Песня зашифруется ключом группы и появится у всех через 1–2 минуты. Потом спрошу, кто что играет.' : `Песню увидит только «${sel.selectedOptions[0].text}» — участники группы её не видят.`; };
   }
 
   view.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async (e) => {
@@ -100,6 +150,7 @@ async function renderSongs(alive = () => true) {
     renderSongs();
   }));
 }
+const plural = (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'песня' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'песни' : 'песен'}`;
 function songCard(s) {
   return `<a class="card song-card" href="#/song/${encodeURIComponent(s.id)}">
     <div>
@@ -121,11 +172,14 @@ async function importFiles(list) {
   const msg = view.querySelector('#upMsg');
   const step = (t) => { if (msg) { msg.style.color = 'var(--muted)'; msg.textContent = t; } };
   try {
-    const { entry, bytes } = await uploadSongForBand(f, step);
+    const sel = view.querySelector('#upFor');
+    const target = sel?.value || 'band';
+    const { entry, bytes } = await uploadSong(f, target, step);
     // локальная копия — чтобы сразу открыть песню, пока сайт обновляется
-    await files.put({ id: entry.id, title: entry.title, artist: entry.artist, format: 'binary', data: bytes.buffer, band: true, added: Date.now() });
-    toast(`«${entry.title}» добавлена для всей группы`);
-    location.hash = '#/song/' + encodeURIComponent(entry.id) + '/lineup';
+    const personal = target !== 'band';
+    await files.put({ id: entry.id, title: entry.title, artist: entry.artist, format: 'binary', data: bytes.buffer, band: true, added: Date.now(), ...(personal ? { space: target, spaceName: target === mySpace() ? 'Только я' : sel.selectedOptions[0].text } : {}) });
+    toast(personal ? `«${entry.title}» добавлена: ${sel.selectedOptions[0].text}` : `«${entry.title}» добавлена для всей группы`);
+    location.hash = '#/song/' + encodeURIComponent(entry.id) + (personal ? '' : '/lineup');
   } catch (err) {
     if (msg) { msg.style.color = 'var(--bad)'; msg.textContent = err.message; }
   }
@@ -145,7 +199,7 @@ async function openSong(id, mode) {
     view.innerHTML = '<div class="empty">Песня не найдена. <a href="#/songs">К списку</a></div>';
     return null;
   }
-  return renderPlayer(view, { ...rec, startMode: mode, parts: lineup.songs?.[rec.id] || null, members: lineup.members || [] }, async (title, artist) => {
+  return renderPlayer(view, { ...rec, personal: !!rec.space, startMode: mode, parts: lineup.songs?.[rec.id] || null, members: lineup.members || [] }, async (title, artist) => {
     if (title === rec.title && (artist || '') === (rec.artist || '')) return;
     rec.title = title;
     rec.artist = artist || rec.artist;
@@ -162,14 +216,12 @@ async function route() {
   if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
   const [, page = 'songs', arg, mode] = (location.hash || '#/songs').split('/');
   if (page === 'join') {
-    // ссылка-приглашение: .../#/join/<ключ группы> — открываем табы и убираем ключ из адресной строки
+    // ссылка-приглашение: .../#/join/<ключ> — открываем песни и убираем ключ из адресной строки
     history.replaceState(null, '', location.pathname + '#/songs');
     const invite = decodeURIComponent(arg || '');
-    view.innerHTML = '<div class="boot">Открываю табы группы…</div>';
-    rememberInvite(invite); // запомним, даже если сейчас нет сети — проверим, как появится
-    const ok = await unlock(invite).catch(() => false);
-    toast(ok ? 'Добро пожаловать! Табы группы открыты 🎸' : lastError === 'offline' || !navigator.onLine ? 'Нет интернета — табы откроются, когда появится сеть' : 'Ссылка-приглашение не подошла — скопируйте её целиком из закрепа');
-    if (ok) precacheBand();
+    view.innerHTML = '<div class="boot">Открываю песни…</div>';
+    const r = await acceptInvite(invite);
+    toast(r.ok && !/^t\.|^s\./.test(invite) ? 'Добро пожаловать! ' + r.msg : r.msg);
     return route();
   }
   document.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('active', a.dataset.route === (page === 'song' ? 'songs' : page === 'drums' ? 'learn' : page)));
@@ -185,7 +237,7 @@ async function route() {
   else if (page === 'learn') cleanup = renderLearn(view, arg);
   else if (page === 'drums') cleanup = renderDrums(view);
   else if (page === 'tuner') cleanup = renderTuner(view);
-  else if (page === 'leader') renderLeader(view);
+  else if (page === 'leader') renderLeader(view, arg, mode);
   else if (page === 'progress') { location.hash = '#/songs'; return; }
   else await renderSongs(() => my === routeId);
 }

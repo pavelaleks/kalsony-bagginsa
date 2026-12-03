@@ -78,6 +78,7 @@ export async function unlock(pass) {
 export function rememberInvite(pass) {
   if (pass) localStorage.setItem(PENDING_KEY, pass);
 }
+export const bandPass = () => localStorage.getItem(PASS_KEY) || '';
 export const pendingInvite = () => localStorage.getItem(PENDING_KEY) || '';
 export function isUnlocked() {
   if (key) return Promise.resolve(true);

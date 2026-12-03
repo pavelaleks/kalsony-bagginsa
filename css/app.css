@@ -837,3 +837,14 @@ body.score-full-on { overflow: hidden; }
 .ld-info small { display: block; font-size: 12px; }
 .leader-help h3 { margin-top: 6px; }
 .leader-help ul.add-steps { list-style: disc; }
+
+/* Личные пространства и «Люди» */
+.pp-master { border: 1px solid var(--accent); border-radius: 12px; padding: 12px; display: grid; gap: 8px; }
+.pp-link { display: grid; gap: 8px; }
+.pp-link input { width: 100%; font-size: 13px; color: var(--muted); }
+.pp-link .row .btn { flex: 1; min-height: 44px; }
+.pp-person { text-decoration: none; color: inherit; }
+.up-for { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.up-for select { flex: 1; min-width: 160px; }
+.more-invite { margin: 26px 0 8px; }
+.more-invite form { margin-top: 8px; }

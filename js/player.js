@@ -1,5 +1,6 @@
 // Плеер песни: табы (alphaTab), разложение по партиям, живой гриф, бегущая лента, тренажёр скорости.
 import { decryptFile } from './bandlock.js';
+import { decryptSpaceFile } from './spaces.js';
 import { voicings } from './theory.js';
 import { micMode, micErrorText } from './music.js';
 import { isLeader, openLineupEditor } from './leader.js';
@@ -82,7 +83,7 @@ export function renderPlayer(view, song, onMeta = null) {
         <div class="muted small">${esc(song.artist || '')}${song.demo ? ' · <span style="color:var(--accent)">учебная аранжировка</span>' : ''}</div>
       </div>
       <div class="spacer"></div>
-      ${isLeader() ? '<button class="btn small" id="lineupBtn" title="Кто что играет (руководитель)">👥</button>' : ''}
+      ${isLeader() && !song.personal ? '<button class="btn small" id="lineupBtn" title="Кто что играет (руководитель)">👥</button>' : ''}
       <button class="btn small lyr-toggle" id="lyrToggle" hidden title="Показать/скрыть слова">🎤</button>
       <div class="tabs" id="viewSeg">
         <button data-v="focus">Фокус</button><button data-v="score">Табы</button><button data-v="both" class="hide-m">Оба</button>
@@ -976,7 +977,7 @@ export function renderPlayer(view, song, onMeta = null) {
       } });
   }
   function applyStart() {
-    if (song.startMode === 'lineup' && isLeader()) { setTimeout(showLineupEditor, 400); }
+    if (song.startMode === 'lineup' && isLeader() && !song.personal) { setTimeout(showLineupEditor, 400); }
     const riff = song.riff;
     if (song.startMode === 'riff' && riff) {
       if (score.tracks[riff.track] && riff.track !== viewTrack) setViewTrack(riff.track);
@@ -1610,7 +1611,7 @@ export function renderPlayer(view, song, onMeta = null) {
         const text = song.text ?? (await (await fetch(song.file)).text());
         api.tex(text);
       } else {
-        const data = song.data ?? (song.encrypted ? await decryptFile(song.file) : await (await fetch(song.file)).arrayBuffer());
+        const data = song.data ?? (song.space ? await decryptSpaceFile(song.space, song.file) : song.encrypted ? await decryptFile(song.file) : await (await fetch(song.file)).arrayBuffer());
         api.load(data instanceof ArrayBuffer ? new Uint8Array(data) : data);
       }
     } catch (err) {
