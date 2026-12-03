@@ -810,3 +810,7 @@ body.score-full-on { overflow: hidden; }
   body.score-full-on .nav { display: none !important; }
   .player.score-full .score-full-bar .btn { min-width: 52px; min-height: 44px; font-size: 18px; }
 }
+
+/* плитки «Учёбы»: одинокая плитка в последнем ряду — на всю ширину, без пустых мест */
+@media (max-width: 820px) { .learn-tile:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (min-width: 821px) { .learn-tiles { grid-template-columns: repeat(4, 1fr); } }
