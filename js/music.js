@@ -1,0 +1,350 @@
+// Музыкальная теория, рисование грифа/аккордов, простой синтезатор.
+
+export const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+export const NOTE_RU = { C: 'До', 'C#': 'До#', D: 'Ре', 'D#': 'Ре#', E: 'Ми', F: 'Фа', 'F#': 'Фа#', G: 'Соль', 'G#': 'Соль#', A: 'Ля', 'A#': 'Ля#', B: 'Си' };
+export const noteName = (midi) => NOTE_NAMES[((midi % 12) + 12) % 12];
+export const noteNameOct = (midi) => noteName(midi) + (Math.floor(midi / 12) - 1);
+export const nameToPc = (n) => {
+  const m = /^([A-G])(#|b)?/.exec(n);
+  if (!m) return -1;
+  let pc = NOTE_NAMES.indexOf(m[1]);
+  if (m[2] === '#') pc += 1;
+  if (m[2] === 'b') pc -= 1;
+  return (pc + 12) % 12;
+};
+
+// MIDI-строй: от тонкой струны к толстой (как в alphaTab)
+export const TUNINGS = {
+  guitar: { name: 'Гитара', strings: [64, 59, 55, 50, 45, 40] },
+  bass: { name: 'Бас (4)', strings: [43, 38, 33, 28] },
+};
+
+export const SCALES = {
+  minorPent: { name: 'Минорная пентатоника', steps: [0, 3, 5, 7, 10] },
+  majorPent: { name: 'Мажорная пентатоника', steps: [0, 2, 4, 7, 9] },
+  blues: { name: 'Блюзовый лад', steps: [0, 3, 5, 6, 7, 10] },
+  minor: { name: 'Натуральный минор', steps: [0, 2, 3, 5, 7, 8, 10] },
+  major: { name: 'Мажор', steps: [0, 2, 4, 5, 7, 9, 11] },
+};
+
+// Библиотека аккордов. frets: от тонкой (1) к толстой (6), -1 = глушим. fingers — номера пальцев.
+export const CHORDS = [
+  { name: 'Em', frets: [0, 0, 0, 2, 2, 0], fingers: [0, 0, 0, 3, 2, 0], level: 1 },
+  { name: 'E', frets: [0, 0, 1, 2, 2, 0], fingers: [0, 0, 1, 3, 2, 0], level: 1 },
+  { name: 'Am', frets: [0, 1, 2, 2, 0, -1], fingers: [0, 1, 3, 2, 0, 0], level: 1 },
+  { name: 'A', frets: [0, 2, 2, 2, 0, -1], fingers: [0, 3, 2, 1, 0, 0], level: 1 },
+  { name: 'Dm', frets: [1, 3, 2, 0, -1, -1], fingers: [1, 3, 2, 0, 0, 0], level: 1 },
+  { name: 'D', frets: [2, 3, 2, 0, -1, -1], fingers: [2, 3, 1, 0, 0, 0], level: 1 },
+  { name: 'C', frets: [0, 1, 0, 2, 3, -1], fingers: [0, 1, 0, 2, 3, 0], level: 1 },
+  { name: 'G', frets: [3, 0, 0, 0, 2, 3], fingers: [4, 0, 0, 0, 1, 2], level: 1 },
+  { name: 'D/F#', frets: [2, 3, 2, 0, -1, 2], fingers: [2, 3, 1, 0, 0, 1], level: 2 },
+  { name: 'Am7', frets: [0, 1, 0, 2, 0, -1], fingers: [0, 1, 0, 2, 0, 0], level: 1 },
+  { name: 'E7', frets: [0, 0, 1, 0, 2, 0], fingers: [0, 0, 1, 0, 2, 0], level: 1 },
+  { name: 'Dm7', frets: [1, 1, 2, 0, -1, -1], fingers: [1, 1, 2, 0, 0, 0], level: 2 },
+  { name: 'Cadd9', frets: [3, 3, 0, 2, 3, -1], fingers: [4, 3, 0, 1, 2, 0], level: 2 },
+  { name: 'Gadd9', frets: [3, 3, 0, 0, 2, 3], fingers: [4, 3, 0, 0, 1, 2], level: 2 },
+  { name: 'Asus2', frets: [0, 0, 2, 2, 0, -1], fingers: [0, 0, 2, 1, 0, 0], level: 1 },
+  { name: 'Dsus4', frets: [3, 3, 2, 0, -1, -1], fingers: [4, 3, 1, 0, 0, 0], level: 2 },
+  { name: 'F', frets: [1, 1, 2, 3, 3, 1], fingers: [1, 1, 2, 4, 3, 1], barre: 1, level: 3 },
+  { name: 'Bm', frets: [2, 3, 4, 4, 2, -1], fingers: [1, 2, 4, 3, 1, 0], barre: 2, level: 3 },
+  { name: 'Hm', frets: [2, 3, 4, 4, 2, -1], fingers: [1, 2, 4, 3, 1, 0], barre: 2, level: 3, alias: 'Bm' },
+  { name: 'B7', frets: [2, 0, 2, 1, 2, -1], fingers: [4, 0, 3, 1, 2, 0], level: 2 },
+  { name: 'Fm', frets: [1, 1, 1, 3, 3, 1], fingers: [1, 1, 1, 4, 3, 1], barre: 1, level: 3 },
+  { name: 'Gm', frets: [3, 3, 3, 5, 5, 3], fingers: [1, 1, 1, 4, 3, 1], barre: 3, level: 3 },
+  { name: 'E5', frets: [-1, -1, -1, -1, 2, 0], fingers: [0, 0, 0, 0, 1, 0], level: 1, power: true },
+  { name: 'A5', frets: [-1, -1, -1, 2, 0, -1], fingers: [0, 0, 0, 1, 0, 0], level: 1, power: true },
+  { name: 'G5', frets: [-1, -1, -1, 5, 5, 3], fingers: [0, 0, 0, 4, 3, 1], level: 2, power: true },
+  { name: 'C5', frets: [-1, -1, -1, 5, 3, -1], fingers: [0, 0, 0, 3, 1, 0], level: 2, power: true },
+  { name: 'D5', frets: [-1, -1, -1, 7, 5, -1], fingers: [0, 0, 0, 3, 1, 0], level: 2, power: true },
+  { name: 'F5', frets: [-1, -1, -1, 3, 3, 1], fingers: [0, 0, 0, 4, 3, 1], level: 2, power: true },
+];
+export const findChord = (name) => {
+  if (!name) return null;
+  const n = name.trim().replace(/^H/, 'B');
+  return CHORDS.find((c) => c.name === name) || CHORDS.find((c) => c.name === n) || null;
+};
+
+// Распознавание аккорда по набору нот (если в табе нет подписей)
+const CHORD_TYPES = [
+  ['', [0, 4, 7]], ['m', [0, 3, 7]], ['7', [0, 4, 7, 10]], ['m7', [0, 3, 7, 10]], ['maj7', [0, 4, 7, 11]],
+  ['sus2', [0, 2, 7]], ['sus4', [0, 5, 7]], ['5', [0, 7]], ['dim', [0, 3, 6]], ['add9', [0, 2, 4, 7]], ['6', [0, 4, 7, 9]], ['m6', [0, 3, 7, 9]],
+];
+export function detectChord(midis) {
+  if (!midis || midis.length < 2) return null;
+  const pcs = [...new Set(midis.map((m) => ((m % 12) + 12) % 12))];
+  if (pcs.length < 2) return null;
+  const bass = ((Math.min(...midis) % 12) + 12) % 12;
+  let best = null;
+  for (const root of pcs) {
+    const rel = pcs.map((p) => (p - root + 12) % 12).sort((a, b) => a - b);
+    for (const [suffix, tpl] of CHORD_TYPES) {
+      const covered = tpl.every((t) => rel.includes(t)) && rel.every((r) => tpl.includes(r));
+      if (covered) {
+        const score = tpl.length * 10 + (root === bass ? 5 : 0) - (suffix.length > 1 ? 1 : 0);
+        if (!best || score > best.score) best = { score, name: NOTE_NAMES[root] + suffix + (root !== bass ? '/' + NOTE_NAMES[bass] : '') };
+      }
+    }
+  }
+  return best ? best.name : null;
+}
+
+// Аппликатура аккорда -> MIDI ноты
+export function chordMidis(chord, tuning = TUNINGS.guitar.strings) {
+  return chord.frets.map((f, i) => (f < 0 ? null : tuning[i] + f)).filter((x) => x != null);
+}
+
+// ---------- SVG: гриф ----------
+// opts: tuning (тонкая->толстая), frets, marks: [{s (1..n, 1=тонкая), f, color, label, ring, opacity, r}]
+export function fretboardSVG({ tuning = TUNINGS.guitar.strings, frets = 15, marks = [], showOpenNames = true, startFret = 0, leftHanded = false, onClickData = false, activeStrings = [], activeColor = '#ffb547' } = {}) {
+  const n = tuning.length;
+  const W = 100 + (frets - startFret) * 58;
+  const pad = 22;
+  const sp = 26;
+  const H = pad * 2 + sp * (n - 1) + 18;
+  const x0 = 54;
+  const fw = (W - x0 - 16) / (frets - startFret + 0.5);
+  const fx = (f) => x0 + (f - startFret) * fw; // правый край лада f
+  const noteX = (f) => (f === 0 ? x0 - 18 : fx(f) - fw / 2);
+  const sy = (s) => pad + (s - 1) * sp; // s=1 тонкая сверху
+  let o = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" ${leftHanded ? 'style="transform:scaleX(-1)"' : ''}>`;
+  o += `<rect x="${x0}" y="${pad - 10}" width="${fx(frets) - x0}" height="${sp * (n - 1) + 20}" rx="6" fill="#2b2119"/>`;
+  // инкрустация
+  const inl = [3, 5, 7, 9, 15, 17, 19, 21];
+  for (let f = Math.max(1, startFret + 1); f <= frets; f++) {
+    const cx = fx(f) - fw / 2;
+    const mid = pad + (sp * (n - 1)) / 2;
+    if (inl.includes(f)) o += `<circle cx="${cx}" cy="${mid}" r="5" fill="#4a3a2c"/>`;
+    if (f === 12 || f === 24) o += `<circle cx="${cx}" cy="${mid - sp}" r="5" fill="#4a3a2c"/><circle cx="${cx}" cy="${mid + sp}" r="5" fill="#4a3a2c"/>`;
+  }
+  // лады
+  for (let f = startFret; f <= frets; f++) {
+    const x = f === startFret ? x0 : fx(f);
+    o += `<line x1="${x}" y1="${pad - 10}" x2="${x}" y2="${pad + sp * (n - 1) + 10}" stroke="${f === 0 ? '#e8dccb' : '#7d6a58'}" stroke-width="${f === 0 ? 6 : 2}"/>`;
+    if (f > 0 && (inl.includes(f) || f === 12 || f === 1)) o += `<text x="${fx(f) - fw / 2}" y="${H - 2}" fill="#7d6a58" font-size="11" text-anchor="middle" font-family="sans-serif">${f}</text>`;
+  }
+  // струны
+  for (let s = 1; s <= n; s++) {
+    const w = 1 + (s - 1) * (n > 4 ? 0.45 : 0.7);
+    const act = activeStrings.includes(s);
+    if (act) o += `<line x1="${x0 - 6}" y1="${sy(s)}" x2="${fx(frets)}" y2="${sy(s)}" stroke="${activeColor}" stroke-width="${w + 7}" opacity="0.28" stroke-linecap="round"/>`;
+    o += `<line x1="${x0 - 6}" y1="${sy(s)}" x2="${fx(frets)}" y2="${sy(s)}" stroke="${act ? activeColor : '#cdbba5'}" stroke-width="${act ? w + 1.5 : w}"/>`;
+    if (showOpenNames) o += `<text x="12" y="${sy(s) + 4}" fill="${act ? activeColor : '#a89a8b'}" font-size="12" font-weight="700" font-family="sans-serif">${noteName(tuning[s - 1])}</text>`;
+  }
+  // кликабельные зоны
+  if (onClickData) {
+    for (let s = 1; s <= n; s++) for (let f = startFret; f <= frets; f++) {
+      const cx = noteX(f);
+      o += `<rect class="fb-note" data-s="${s}" data-f="${f}" x="${cx - fw / 2}" y="${sy(s) - sp / 2}" width="${f === 0 ? 30 : fw}" height="${sp}" fill="transparent"/>`;
+    }
+  }
+  // метки
+  for (const m of marks) {
+    if (m.f < startFret || m.f > frets) continue;
+    if (m.mute) {
+      o += `<text x="${x0 - 18}" y="${sy(m.s) + 5}" fill="#ff6b5b" font-size="15" font-weight="800" text-anchor="middle" font-family="sans-serif">×</text>`;
+      continue;
+    }
+    const cx = noteX(m.f);
+    const r = m.r || 11;
+    const op = m.opacity ?? 1;
+    if (m.ring) {
+      o += `<circle cx="${cx}" cy="${sy(m.s)}" r="${r}" fill="none" stroke="${m.color || '#ffb547'}" stroke-width="2.5" stroke-dasharray="${m.dash ? '4 3' : ''}" opacity="${op}" pointer-events="none"/>`;
+    } else {
+      o += `<circle cx="${cx}" cy="${sy(m.s)}" r="${r}" fill="${m.color || '#ffb547'}" opacity="${op}" pointer-events="none"/>`;
+    }
+    if (m.label != null && m.label !== '') {
+      o += `<text x="${cx}" y="${sy(m.s) + 4}" fill="${m.ring ? m.color || '#ffb547' : m.ink || '#1a1208'}" font-size="${String(m.label).length > 2 ? 9 : 11}" font-weight="800" text-anchor="middle" font-family="sans-serif" opacity="${op}" pointer-events="none" ${leftHanded ? `transform="translate(${cx * 2} 0) scale(-1 1)"` : ''}>${m.label}</text>`;
+    }
+  }
+  return o + '</svg>';
+}
+
+// ---------- SVG: аккордовая диаграмма (вертикальная) ----------
+export function chordDiagramSVG(chord, { size = 1, color = '#ffb547' } = {}) {
+  const frets = chord.frets; // тонкая -> толстая
+  const played = frets.filter((f) => f > 0);
+  const minF = played.length ? Math.min(...played) : 1;
+  const maxF = played.length ? Math.max(...played) : 1;
+  const base = maxF > 4 ? minF : 1;
+  const rows = 4;
+  const W = 100, H = 118, x0 = 18, y0 = 24, gw = 64, gh = 80;
+  const n = frets.length;
+  const sx = (i) => x0 + ((n - 1 - i) * gw) / (n - 1); // толстая слева
+  const ry = (r) => y0 + (r * gh) / rows;
+  let o = `<svg viewBox="0 0 ${W} ${H}" width="${W * size}" height="${H * size}" xmlns="http://www.w3.org/2000/svg">`;
+  o += `<line x1="${x0}" y1="${y0}" x2="${x0 + gw}" y2="${y0}" stroke="#e8dccb" stroke-width="${base === 1 ? 4 : 1}"/>`;
+  for (let r = 1; r <= rows; r++) o += `<line x1="${x0}" y1="${ry(r)}" x2="${x0 + gw}" y2="${ry(r)}" stroke="#7d6a58" stroke-width="1"/>`;
+  for (let i = 0; i < n; i++) o += `<line x1="${sx(i)}" y1="${y0}" x2="${sx(i)}" y2="${y0 + gh}" stroke="#cdbba5" stroke-width="1"/>`;
+  if (base > 1) o += `<text x="${x0 + gw + 6}" y="${ry(0.5) + 4}" fill="#a89a8b" font-size="10" font-family="sans-serif">${base}</text>`;
+  if (chord.barre) {
+    const idx = frets.map((f, i) => (f === chord.barre ? i : -1)).filter((i) => i >= 0);
+    if (idx.length > 1) {
+      const r = chord.barre - base + 0.5;
+      o += `<rect x="${sx(Math.max(...idx)) - 6}" y="${ry(r) - 6}" width="${sx(Math.min(...idx)) - sx(Math.max(...idx)) + 12}" height="12" rx="6" fill="${color}"/>`;
+    }
+  }
+  frets.forEach((f, i) => {
+    if (f < 0) o += `<text x="${sx(i)}" y="${y0 - 8}" fill="#ff6b5b" font-size="12" font-weight="700" text-anchor="middle" font-family="sans-serif">×</text>`;
+    else if (f === 0) o += `<circle cx="${sx(i)}" cy="${y0 - 12}" r="4" fill="none" stroke="#e8dccb" stroke-width="1.5"/>`;
+    else {
+      const r = f - base + 0.5;
+      o += `<circle cx="${sx(i)}" cy="${ry(r)}" r="6.5" fill="${color}"/>`;
+      const fg = chord.fingers?.[i];
+      if (fg) o += `<text x="${sx(i)}" y="${ry(r) + 3.5}" fill="#1a1208" font-size="9" font-weight="800" text-anchor="middle" font-family="sans-serif">${fg}</text>`;
+    }
+  });
+  return o + '</svg>';
+}
+
+// ---------- SVG: клавиатура ----------
+export function pianoSVG({ from = 48, to = 84, on = new Map(), next = new Set() } = {}) {
+  const whites = [];
+  for (let m = from; m <= to; m++) if (![1, 3, 6, 8, 10].includes(m % 12)) whites.push(m);
+  const ww = 22, W = whites.length * ww, H = 100;
+  let o = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  whites.forEach((m, i) => {
+    const c = on.get(m);
+    o += `<rect x="${i * ww}" y="0" width="${ww - 1}" height="${H}" rx="3" fill="${c || '#f1e9df'}" stroke="${next.has(m) ? '#6fa8ff' : '#14110f'}" stroke-width="${next.has(m) ? 3 : 1}"/>`;
+    if (m % 12 === 0) o += `<text x="${i * ww + ww / 2}" y="${H - 6}" font-size="9" text-anchor="middle" fill="#6f6458" font-family="sans-serif">C${Math.floor(m / 12) - 1}</text>`;
+  });
+  whites.forEach((m, i) => {
+    const b = m + 1;
+    if (b <= to && [1, 3, 6, 8, 10].includes(b % 12)) {
+      const c = on.get(b);
+      o += `<rect x="${i * ww + ww * 0.65}" y="0" width="${ww * 0.7}" height="${H * 0.6}" rx="2" fill="${c || '#1c1815'}" stroke="${next.has(b) ? '#6fa8ff' : '#14110f'}" stroke-width="${next.has(b) ? 3 : 1}"/>`;
+    }
+  });
+  return o + '</svg>';
+}
+
+// ---------- Барабаны (GM) ----------
+export const DRUM_PADS = [
+  { id: 'crash', name: 'Крэш', midis: [49, 57, 52, 55] },
+  { id: 'ride', name: 'Райд', midis: [51, 59, 53] },
+  { id: 'hho', name: 'Хэт откр.', midis: [46] },
+  { id: 'hh', name: 'Хай-хэт', midis: [42, 44] },
+  { id: 'tom1', name: 'Том 1', midis: [48, 50] },
+  { id: 'tom2', name: 'Том 2', midis: [45, 47] },
+  { id: 'floor', name: 'Напольный', midis: [41, 43] },
+  { id: 'snare', name: 'Малый', midis: [38, 40, 37, 39] },
+  { id: 'kick', name: 'Бочка', midis: [35, 36] },
+];
+export const drumPadFor = (midi) => DRUM_PADS.find((p) => p.midis.includes(midi))?.id || null;
+
+// ---------- Синтезатор (WebAudio) ----------
+let ctx = null;
+export function audio() {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+export function pluck(midi, when = 0, { dur = 1.6, gain = 0.25, type = 'triangle' } = {}) {
+  const a = audio();
+  const t = a.currentTime + when;
+  const o = a.createOscillator();
+  const o2 = a.createOscillator();
+  const g = a.createGain();
+  const f = a.createBiquadFilter();
+  o.type = type; o2.type = 'sawtooth';
+  o.frequency.value = mtof(midi); o2.frequency.value = mtof(midi) * 1.002;
+  const g2 = a.createGain(); g2.gain.value = 0.25;
+  f.type = 'lowpass'; f.frequency.setValueAtTime(4000, t); f.frequency.exponentialRampToValueAtTime(600, t + dur * 0.6);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(f); o2.connect(g2); g2.connect(f); f.connect(g); g.connect(a.destination);
+  o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+}
+export function strum(midis, { down = true, spread = 0.03 } = {}) {
+  const list = down ? [...midis].sort((a, b) => a - b) : [...midis].sort((a, b) => b - a);
+  list.forEach((m, i) => pluck(m, i * spread, { gain: 0.18 }));
+}
+export function click(when = 0, accent = false, vol = 0.5) {
+  const a = audio();
+  const t = a.currentTime + when;
+  const o = a.createOscillator();
+  const g = a.createGain();
+  o.frequency.value = accent ? 1600 : 1000;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + 0.06);
+}
+let noiseBuf = null;
+function noise(a) {
+  if (!noiseBuf) {
+    noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const s = a.createBufferSource(); s.buffer = noiseBuf; return s;
+}
+export function drum(id, atTime, vel = 1) {
+  const a = audio();
+  const t = atTime ?? a.currentTime;
+  const out = a.createGain(); out.gain.value = vel; out.connect(a.destination);
+  if (id === 'kick') {
+    const o = a.createOscillator(); const g = a.createGain();
+    o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+    g.gain.setValueAtTime(1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.4);
+  } else if (id === 'snare') {
+    const n = noise(a); const f = a.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1200;
+    const g = a.createGain(); g.gain.setValueAtTime(0.7, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    n.connect(f); f.connect(g); g.connect(out); n.start(t); n.stop(t + 0.2);
+    const o = a.createOscillator(); const g2 = a.createGain(); o.frequency.value = 190;
+    g2.gain.setValueAtTime(0.5, t); g2.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+    o.connect(g2); g2.connect(out); o.start(t); o.stop(t + 0.1);
+  } else if (id === 'hh' || id === 'hho' || id === 'ride' || id === 'crash') {
+    const n = noise(a); const f = a.createBiquadFilter(); f.type = 'highpass';
+    f.frequency.value = id === 'ride' ? 5000 : 7000;
+    const len = { hh: 0.05, hho: 0.3, ride: 0.4, crash: 1.2 }[id];
+    const g = a.createGain(); g.gain.setValueAtTime(id === 'crash' ? 0.5 : 0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    n.connect(f); f.connect(g); g.connect(out); n.start(t); n.stop(t + len + 0.02);
+  } else {
+    const base = { tom1: 200, tom2: 150, floor: 100 }[id] || 150;
+    const o = a.createOscillator(); const g = a.createGain();
+    o.frequency.setValueAtTime(base, t); o.frequency.exponentialRampToValueAtTime(base * 0.6, t + 0.2);
+    g.gain.setValueAtTime(0.8, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.32);
+  }
+}
+
+// ---------- SVG: вертикальный гриф (как в видео-уроках: толстая струна слева, лады идут вниз) ----------
+export function fretboardVerticalSVG({ tuning = TUNINGS.guitar.strings, frets = 12, marks = [], activeStrings = [], activeColor = '#ffb547' } = {}) {
+  const n = tuning.length;
+  const sp = n > 4 ? 34 : 42;
+  const x0 = 34, y0 = 46, fh = 46;
+  const W = x0 * 2 + sp * (n - 1);
+  const H = y0 + fh * frets + 14;
+  const sx = (s) => x0 + (n - s) * sp; // s=1 тонкая → справа
+  const fy = (f) => y0 + f * fh;
+  const noteY = (f) => (f === 0 ? y0 - 20 : fy(f) - fh / 2);
+  let o = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  o += `<rect x="${x0 - 14}" y="${y0}" width="${sp * (n - 1) + 28}" height="${fh * frets}" rx="6" fill="#2b2119"/>`;
+  const inl = [3, 5, 7, 9, 15, 17, 19, 21];
+  const mid = x0 + (sp * (n - 1)) / 2;
+  for (let f = 1; f <= frets; f++) {
+    if (inl.includes(f)) o += `<circle cx="${mid}" cy="${fy(f) - fh / 2}" r="5" fill="#4a3a2c"/>`;
+    if (f === 12) o += `<circle cx="${mid - sp}" cy="${fy(f) - fh / 2}" r="5" fill="#4a3a2c"/><circle cx="${mid + sp}" cy="${fy(f) - fh / 2}" r="5" fill="#4a3a2c"/>`;
+  }
+  for (let f = 0; f <= frets; f++) {
+    o += `<line x1="${x0 - 14}" y1="${fy(f)}" x2="${x0 + sp * (n - 1) + 14}" y2="${fy(f)}" stroke="${f === 0 ? '#e8dccb' : '#7d6a58'}" stroke-width="${f === 0 ? 6 : 2}"/>`;
+    if (f > 0) o += `<text x="8" y="${fy(f) - fh / 2 + 4}" fill="#6f6458" font-size="11" font-family="sans-serif">${f}</text>`;
+  }
+  for (let s = 1; s <= n; s++) {
+    const act = activeStrings.includes(s);
+    const w = 1 + (s - 1) * (n > 4 ? 0.45 : 0.7);
+    if (act) o += `<line x1="${sx(s)}" y1="${y0 - 34}" x2="${sx(s)}" y2="${fy(frets)}" stroke="${activeColor}" stroke-width="${w + 9}" opacity="0.25" stroke-linecap="round"/>`;
+    o += `<line x1="${sx(s)}" y1="${y0 - 6}" x2="${sx(s)}" y2="${fy(frets)}" stroke="${act ? activeColor : '#cdbba5'}" stroke-width="${act ? w + 1.5 : w}"/>`;
+    o += `<text x="${sx(s)}" y="12" fill="${act ? activeColor : '#a89a8b'}" font-size="12" font-weight="800" text-anchor="middle" font-family="sans-serif">${noteName(tuning[s - 1])}</text>`;
+  }
+  for (const m of marks) {
+    if (m.f > frets || m.mute) continue;
+    const cx = sx(m.s), cy = noteY(m.f), r = m.r || 13, op = m.opacity ?? 1;
+    if (m.ring) o += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${m.color}" stroke-width="2.5" stroke-dasharray="${m.dash ? '4 3' : ''}" opacity="${op}"/>`;
+    else {
+      if (m.glow) o += `<circle cx="${cx}" cy="${cy}" r="${r + 9}" fill="${m.color}" opacity="0.22"/>`;
+      o += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${m.color}" opacity="${op}"/>`;
+    }
+    if (m.label) o += `<text x="${cx}" y="${cy + 4}" fill="${m.ring ? m.color : '#1a1208'}" font-size="${String(m.label).length > 2 ? 10 : 12}" font-weight="800" text-anchor="middle" font-family="sans-serif" opacity="${op}">${m.label}</text>`;
+  }
+  return o + '</svg>';
+}

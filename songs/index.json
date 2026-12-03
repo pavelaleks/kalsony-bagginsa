@@ -1,0 +1,26 @@
+[
+  {
+    "id": "zombie",
+    "title": "Zombie",
+    "artist": "The Cranberries",
+    "file": "songs/zombie-demo.tex",
+    "format": "tex",
+    "tempo": 84,
+    "key": "Em",
+    "demo": true,
+    "note": "Учебная аранжировка по аккордам (не оригинальный таб)",
+    "songsterr": "https://www.songsterr.com/a/wsa/cranberries-zombie-tab-s431"
+  },
+  {
+    "id": "spokoynaya-noch",
+    "title": "Спокойная ночь",
+    "artist": "Кино",
+    "file": "songs/spokoynaya-noch-demo.tex",
+    "format": "tex",
+    "tempo": 100,
+    "key": "Am",
+    "demo": true,
+    "note": "Учебная аранжировка по аккордам (упрощённо, сверьте с табом)",
+    "songsterr": "https://www.songsterr.com/a/wsa/tab-s6711t2"
+  }
+]
