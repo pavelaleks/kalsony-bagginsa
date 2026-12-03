@@ -868,7 +868,14 @@ body.score-full-on { overflow: hidden; }
 .kp-pedal rect { fill: #4a4e57; stroke: #6b6f78; }
 .kp .kp-head, .kp .kp-plate, .kp-pedal rect { transition: fill 0.25s, filter 0.25s; }
 .kp.nx .kp-head, .kp.nx .kp-plate, .kp-pedal.nx rect { stroke: var(--drums); stroke-width: 3; stroke-dasharray: 5 4; }
-.kp.on .kp-head, .kp.on .kp-plate, .kp-pedal.on rect { fill: var(--drums); filter: drop-shadow(0 0 10px var(--drums)); animation: kp-hit 0.18s ease-out; }
-.kp.on text { fill: var(--text, #fff); }
-.kp.on { transform-box: fill-box; transform-origin: center; }
-@keyframes kp-hit { from { fill: #fff; } to { fill: var(--drums); } }
+.kp.on .kp-head, .kp.on .kp-plate, .kp-pedal.on rect { fill: #ffe24a; stroke: #fff; stroke-width: 3; stroke-dasharray: none;
+  filter: drop-shadow(0 0 6px #ffe24a) drop-shadow(0 0 16px #ff9f1a); animation: kp-hit 0.2s ease-out; }
+.kp.on .kp-shell { fill: #ff9f1a; stroke: #fff; }
+.kp.on text { fill: #ffe24a; font-size: 16px; }
+.kp { transition: opacity 0.15s; }
+.kit-svg.any .kp:not(.on) { opacity: 0.4; }
+@keyframes kp-hit { from { fill: #fff; } to { fill: #ffe24a; } }
+.dk-now { color: #ffe24a; }
+/* барабанщику аккорды не нужны — место отдаём установке */
+.player.is-drum .chord-now, .player.is-drum .chord-next, .player.is-drum .chord-diag, .player.is-drum .chord-strip { display: none; }
+.player.is-drum .stage-top { grid-template-areas: "meta" !important; grid-template-columns: 1fr !important; }

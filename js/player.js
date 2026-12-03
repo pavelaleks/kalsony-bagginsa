@@ -683,6 +683,7 @@ export function renderPlayer(view, song, onMeta = null) {
   let drumView = localStorage.getItem('kb-drumview') || 'kit';
   const kitPiece = (n) => (n.midi === 44 ? 'hhp' : n.pad === 'hho' ? 'hh' : n.pad);
   function drumViz(el, cur, next) {
+    playerEl.classList.add('is-drum');
     if (!el.querySelector('.dk')) {
       el.innerHTML = `<div class="dk"><div class="dk-top"><b class="dk-now">—</b>
         <span class="tabs dk-seg"><button data-dv="kit">Установка</button><button data-dv="pads">Сетка</button></span></div><div class="dk-body"></div></div>`;
@@ -711,6 +712,7 @@ export function renderPlayer(view, song, onMeta = null) {
     if (!body.querySelector('svg')) body.innerHTML = drumKitSVG();
     const nx = new Set((next?.notes || []).map(kitPiece));
     body.querySelector('svg').classList.toggle('hh-open', open);
+    body.querySelector('svg').classList.toggle('any', hit.size > 0);
     body.querySelectorAll('.kp').forEach((g) => {
       const on = hit.has(g.dataset.p);
       g.classList.remove('on');
@@ -730,6 +732,7 @@ export function renderPlayer(view, song, onMeta = null) {
       drumViz(el, cur, next);
       return;
     }
+    playerEl.classList.remove('is-drum');
     const tuning = staff.tuning;
     if (!tuning || !tuning.length || role === 'keys' || role === 'vocals') {
       const all = timeline.flatMap((x) => x.notes.map((n) => n.midi));
