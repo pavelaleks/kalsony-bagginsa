@@ -36,9 +36,9 @@ export function renderDrums(view) {
   let startedAt = 0;
 
   view.innerHTML = `
-    <div class="page-head">
-      <div><h1>Барабаны</h1><p class="muted">Грув-тренажёр: соберите или выберите ритм, включите «пропуски», чтобы проверить внутреннее чувство темпа.</p></div>
-      <a class="btn" href="#/songs">К песням →</a>
+    <div class="page-head learn-head">
+      <a class="btn ghost small back" href="#/learn" aria-label="Назад к учёбе">←</a>
+      <div style="min-width:0"><h1>Барабаны и метроном</h1><p class="muted">Грув-тренажёр: выберите или соберите ритм, включите «пропуски», чтобы проверить чувство темпа.</p></div>
     </div>
     <div class="card grid">
       <div class="chips scroll" id="grooves">${GROOVES.map((x, i) => `<button class="chip ${i === 0 ? 'on' : ''}" data-i="${i}">${x.name}</button>`).join('')}</div>

@@ -17,9 +17,10 @@ const GROUPS = [
     ['changes', '⏱', 'Смена аккордов', 'Минута на пару аккордов'],
     ['circle', '⭕', 'Круг квинт', 'Аккорды тональности'],
   ]],
-  ['Гриф и ноты', [
+  ['Гриф, ноты и ритм', [
     ['fretboard', '🎼', 'Гриф и лады', 'Ноты и гаммы на грифе'],
     ['quiz', '🧠', 'Тренажёр нот', 'Найди ноту на время'],
+    ['@drums', '🥁', 'Барабаны и метроном', 'Грувы, метроном, «пропуски», разгон темпа'],
   ]],
 ];
 const ALL = GROUPS.flatMap(([, items]) => items);
@@ -32,7 +33,7 @@ export function renderLearn(view, tab) {
       ${GROUPS.map(([g, items]) => `
         <h3 class="learn-group">${g}</h3>
         <div class="learn-tiles">${items.map(([id, ico, name, desc]) => `
-          <a class="card learn-tile" href="#/learn/${id}"><span class="lt-ico">${ico}</span><b>${name}</b><small>${desc}</small></a>`).join('')}
+          <a class="card learn-tile" href="${id.startsWith('@') ? '#/' + id.slice(1) : '#/learn/' + id}"><span class="lt-ico">${ico}</span><b>${name}</b><small>${desc}</small></a>`).join('')}
         </div>`).join('')}`;
     return null;
   }

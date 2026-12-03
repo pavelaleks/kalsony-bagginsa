@@ -49,21 +49,12 @@ async function renderSongs(alive = () => true) {
     </a>` : ''}
     <div class="import-zone card" id="importZone" hidden>
       <div class="row"><h2>Добавить песню</h2><span class="spacer"></span><button class="btn small ghost" id="closeImport">✕</button></div>
-      <p class="muted small">На Songsterr откройте песню → меню «⋯» / Export → <b>Guitar Pro</b>. Перетащите файл сюда или выберите.
-      Поддерживаются .gp .gp5 .gp4 .gp3 .gpx .musicxml .xml .mxl .tex</p>
-      <div class="row">
-        <label class="btn primary">Выбрать файл<input type="file" id="fileInput" accept=".gp,.gp3,.gp4,.gp5,.gpx,.gp7,.musicxml,.xml,.mxl,.tex,.txt" multiple hidden/></label>
-        <span class="muted small">или</span>
-        <input type="url" id="urlInput" placeholder="Прямая ссылка на .gp файл в интернете" style="flex:1;min-width:200px"/>
-        <button class="btn" id="btnUrl">Загрузить</button>
-      </div>
-      <details><summary class="muted small" style="cursor:pointer">Вставить табулатуру текстом (alphaTex)</summary>
-        <div class="grid" style="margin-top:10px">
-          <input type="text" id="texTitle" placeholder="Название песни"/>
-          <textarea id="texInput" placeholder='\\title "Моя песня"\n\\tempo 100\n.\n:4 0.6 2.5 2.4 0.3 | ...'></textarea>
-          <button class="btn" id="btnTex">Добавить</button>
-        </div>
-      </details>
+      <ol class="add-steps">
+        <li>На Songsterr откройте песню → «⋯» (внизу справа) → <b>«Скачать таб»</b> → <b>Guitar Pro</b>. Файл сохранится в «Загрузки» / «Файлы».</li>
+        <li>Нажмите кнопку ниже и выберите этот файл.</li>
+      </ol>
+      <label class="btn primary add-file">📂 Выбрать файл с песней<input type="file" id="fileInput" accept=".gp,.gp3,.gp4,.gp5,.gpx,.gp7,.musicxml,.xml,.mxl,.tex,.txt" multiple hidden/></label>
+      <p class="muted small">Песня появится только на этом устройстве. Чтобы она была у всей группы — пришлите ссылку на песню в Songsterr в чат: её добавят в общий список.</p>
     </div>
 
     <div class="row" style="margin:18px 0 10px"><h2>Репертуар</h2><span class="muted small">${songs.length} ${songs.length % 10 === 1 && songs.length % 100 !== 11 ? 'песня' : [2, 3, 4].includes(songs.length % 10) && ![12, 13, 14].includes(songs.length % 100) ? 'песни' : 'песен'}</span></div>
@@ -94,28 +85,6 @@ async function renderSongs(alive = () => true) {
   view.querySelector('#btnImport').onclick = () => { zone.hidden = false; zone.scrollIntoView({ behavior: 'smooth' }); };
   view.querySelector('#closeImport').onclick = () => (zone.hidden = true);
   view.querySelector('#fileInput').onchange = (e) => importFiles([...e.target.files]);
-  view.querySelector('#btnUrl').onclick = async () => {
-    const url = view.querySelector('#urlInput').value.trim();
-    if (!url) return toast('Вставьте ссылку на файл .gp — или нажмите «Выбрать файл»');
-    try {
-      const r = await fetch(url);
-      if (!r.ok) throw new Error(r.status);
-      const buf = await r.arrayBuffer();
-      const name = decodeURIComponent(url.split('/').pop().split('?')[0]) || 'song.gp';
-      await importFiles([new File([buf], name)]);
-    } catch (err) {
-      toast('Сайт не отдаёт файл напрямую (CORS). Скачайте файл и добавьте его кнопкой «Выбрать файл».');
-    }
-  };
-  view.querySelector('#btnTex').onclick = async () => {
-    const text = view.querySelector('#texInput').value;
-    const title = view.querySelector('#texTitle').value.trim() || /\\title\s+"([^"]+)"/.exec(text)?.[1] || 'Без названия';
-    if (!text.trim()) return;
-    const id = 'local-' + Date.now();
-    await files.put({ id, title, artist: '', format: 'tex', text, added: Date.now() });
-    toast('Добавлено');
-    location.hash = '#/song/' + id;
-  };
 
   view.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async (e) => {
     e.preventDefault(); e.stopPropagation();
@@ -198,7 +167,7 @@ async function route() {
     if (ok) precacheBand();
     return route();
   }
-  document.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('active', a.dataset.route === (page === 'song' ? 'songs' : page)));
+  document.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('active', a.dataset.route === (page === 'song' ? 'songs' : page === 'drums' ? 'learn' : page)));
   document.body.dataset.page = page; // на телефоне в плеере нижнее меню прячется, место отдаём сцене
   view.innerHTML = '';
   window.scrollTo(0, 0);
