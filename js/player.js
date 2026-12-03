@@ -610,7 +610,7 @@ export function renderPlayer(view, song, onMeta = null) {
       const next = myParts().filter((p) => p.from > nb).sort((a, b) => a.from - b.from)[0];
       if (!inPart && next && next.from - nb === 1) show = String(bar.num - bn);
     }
-    el.hidden = !show;
+    if (el.hidden !== !show) el.hidden = !show;
     if (show && el.textContent !== show) {
       el.textContent = show;
       el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick');
@@ -707,7 +707,7 @@ export function renderPlayer(view, song, onMeta = null) {
     const hit = new Set(notes.map(kitPiece));
     const open = notes.some((n) => n.hh === 'open' || n.hh === 'half');
     const half = notes.some((n) => n.hh === 'half');
-    el.querySelector('.dk-now').textContent = notes.length ? order.filter((p) => hit.has(p)).map((p) => (p === 'hh' && open ? (half ? 'Хай-хэт полуоткр.' : 'Хай-хэт откр.') : KIT_NAMES[p])).join(' + ') : '—';
+    if (notes.length) el.querySelector('.dk-now').textContent = order.filter((p) => hit.has(p)).map((p) => (p === 'hh' && open ? (half ? 'Хай-хэт полуоткр.' : 'Хай-хэт откр.') : KIT_NAMES[p])).join(' + ');
     if (drumView === 'pads') {
       const ph = new Set(notes.map((n) => n.pad)), pn = new Set(next?.notes.map((n) => n.pad));
       body.innerHTML = `<div class="drumkit">${DRUM_PADS.map((p) => `<div class="pad ${ph.has(p.id) ? 'hit' : ''} ${pn.has(p.id) ? 'next' : ''}">${p.name}</div>`).join('')}</div>`;
@@ -715,13 +715,11 @@ export function renderPlayer(view, song, onMeta = null) {
     }
     if (!body.querySelector('svg')) body.innerHTML = drumKitSVG();
     const svg = body.querySelector('svg');
-    const nx = new Set((next?.notes || []).map(kitPiece));
     // хай-хэт остаётся открытым до следующего удара по нему (как на настоящей установке)
     const hhNote = notes.find((n) => n.hh);
     if (hhNote) hhState = hhNote.hh;
     svg.classList.toggle('hh-open', hhState === 'open');
     svg.classList.toggle('hh-half', hhState === 'half');
-    body.querySelectorAll('.kp').forEach((g) => g.classList.toggle('nx', nx.has(g.dataset.p)));
     // вспышка — короткий импульс в момент удара (длина подстраивается под плотность ритма), а не горение всю долю
     if (cur && cur !== lastDrumBeat) {
       lastDrumBeat = cur;
@@ -731,11 +729,9 @@ export function renderPlayer(view, song, onMeta = null) {
       clearTimeout(flashT);
       body.querySelectorAll('.kp.on').forEach((g) => g.classList.remove('on'));
       void svg.getBBox();
-      body.querySelectorAll('.kp').forEach((g) => { if (hit.has(g.dataset.p)) { g.classList.remove('nx'); g.classList.add('on'); } });
-      svg.classList.add('any');
+      body.querySelectorAll('.kp').forEach((g) => { if (hit.has(g.dataset.p)) g.classList.add('on'); });
       flashT = setTimeout(() => {
         body.querySelectorAll('.kp.on').forEach((g) => g.classList.remove('on'));
-        svg.classList.remove('any');
       }, ms);
     }
   }
