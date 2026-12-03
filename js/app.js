@@ -19,8 +19,9 @@ async function allSongs() {
 // ---------- Песни ----------
 async function renderSongs(alive = () => true) {
   const st = getState();
-  const allList = await allSongs();
-  const locked = allList.some((x) => x.encrypted) && !(await isUnlocked());
+  // всё нужное грузим параллельно, а не по очереди
+  const [allList, unlockedNow, lineupPre] = await Promise.all([allSongs(), isUnlocked(), loadLineup()]);
+  const locked = allList.some((x) => x.encrypted) && !unlockedNow;
   if (!alive()) return;
   if (!locked && allList.some((x) => x.encrypted)) precacheBand();
   const visible = locked ? allList.filter((x) => !x.encrypted) : allList;
@@ -31,7 +32,7 @@ async function renderSongs(alive = () => true) {
   if (last && !visible.some((x) => x.id === last.id)) last = null;
   const mins = Math.round(st.days[today()] || 0);
   const goal = st.profile.dailyGoal || 20;
-  const lineup = await loadLineup();
+  const lineup = lineupPre;
   const myRole = st.profile.role;
   // «Задание дня»: песня, где моя готовность ниже всего
   const pick = songs
@@ -192,13 +193,13 @@ async function importFiles(list) {
 }
 
 async function openSong(id, mode) {
-  const demo = (await demoSongs()).find((s) => s.id === id);
-  if (demo?.encrypted && !(await isUnlocked())) {
-    toast('Сначала введите пароль группы');
+  const [catalog, unlockedNow, lineup] = await Promise.all([demoSongs(), isUnlocked(), loadLineup()]);
+  const demo = catalog.find((s) => s.id === id);
+  if (demo?.encrypted && !unlockedNow) {
+    toast('Сначала откройте ссылку-приглашение группы');
     location.hash = '#/songs';
     return null;
   }
-  const lineup = await loadLineup();
   if (demo) return renderPlayer(view, { ...demo, startMode: mode, parts: lineup.songs?.[demo.id] || null, members: lineup.members || [] });
   const rec = await files.get(id);
   if (!rec) {

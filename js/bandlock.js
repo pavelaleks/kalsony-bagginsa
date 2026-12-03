@@ -33,7 +33,7 @@ async function remember(k, pass) {
   if (pass) localStorage.setItem(PASS_KEY, pass);
   localStorage.removeItem(PENDING_KEY);
   try {
-    localStorage.setItem(RAW_KEY, JSON.stringify({ salt: meta.salt, k: toB64(await crypto.subtle.exportKey('raw', k)) }));
+    localStorage.setItem(RAW_KEY, JSON.stringify({ salt: meta.salt, check: meta.check, k: toB64(await crypto.subtle.exportKey('raw', k)) }));
   } catch {}
 }
 // Быстрый путь: готовый ключ, сохранённый при прошлом входе
@@ -41,10 +41,9 @@ async function tryRawKey() {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(RAW_KEY) || 'null'); } catch {}
   if (!saved) return false;
-  const m = await getMeta();
-  if (m.salt !== saved.salt) return false; // ключ группы сменили
+  // проверяем без интернета — по сохранённой контрольной метке
   const k = await crypto.subtle.importKey('raw', b64(saved.k), { name: 'AES-GCM' }, true, ['decrypt']);
-  await open(k, b64(m.check));
+  await open(k, b64(saved.check || (await getMeta()).check));
   key = k;
   return true;
 }
@@ -107,5 +106,15 @@ export async function decryptFile(url) {
   if (!(await isUnlocked())) throw new Error('Нужен ключ группы — откройте ссылку-приглашение');
   const r = await fetch(url);
   if (!r.ok) throw new Error(`Файл не найден (${r.status})`);
-  return open(key, new Uint8Array(await r.arrayBuffer()));
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  try {
+    return await open(key, bytes);
+  } catch {
+    // ключ группы могли перевыпустить: забываем готовый ключ и проверяем заново по ссылке
+    key = null;
+    localStorage.removeItem(RAW_KEY);
+    meta = null;
+    if (!(await isUnlocked())) throw new Error('Ключ группы сменился — откройте новую ссылку-приглашение');
+    return open(key, bytes);
+  }
 }
