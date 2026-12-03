@@ -14,6 +14,22 @@ const fmt = (ms) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
+// Понятное название дорожки: «Noel Hogan | Fender Telecaster | Lead Guitar» → «Соло-гитара · Noel Hogan»
+const TRACK_RU = [
+  [/lead vocal|vocal|вокал|voice/i, 'Вокал'], [/lead guitar|solo guitar|^solo$/i, 'Соло-гитара'], [/rhythm guitar/i, 'Ритм-гитара'],
+  [/bass/i, 'Бас'], [/drum|kit|percussion/i, 'Барабаны'], [/tambourine/i, 'Бубен'], [/acoustic/i, 'Акустическая гитара'],
+  [/clean guitar/i, 'Чистая гитара'], [/overdub|extra guitar/i, 'Доп. гитара'], [/organ/i, 'Орган'], [/piano|keys/i, 'Клавиши'],
+];
+export function prettyTrack(name, role) {
+  const raw = String(name || '');
+  const segs = raw.split('|').map((x) => x.trim()).filter(Boolean);
+  const last = segs[segs.length - 1] || raw;
+  if (/fuck|shit|bitch|сука|бля/i.test(raw)) return { title: role ? roleName(role) : 'Дорожка', who: '' }; // без мата из чужих подписей
+  const ru = TRACK_RU.find(([re]) => re.test(last))?.[1];
+  const who = segs.length > 1 ? segs[0] : '';
+  return { title: ru || last, who: who.length > 22 ? who.slice(0, 21) + '…' : who };
+}
+
 function guessRoles(score) {
   const roles = [];
   let guitars = 0;
@@ -43,7 +59,12 @@ export function renderPlayer(view, song, onMeta = null) {
   // Состав группы: кто какую дорожку играет и в каких тактах (songs/band/lineup.json)
   const parts = song.parts || null;
   const members = song.members || [];
-  let me = members.some((m) => m.id === st.profile.member) ? st.profile.member : null;
+  // чья партия открыта — запоминаем отдельно для каждой песни (общих «профилей» нет)
+  let me = members.some((m) => m.id === ss.member) ? ss.member : null;
+  // место, где остановились в этой песне (для «Продолжить» и перезагрузки страницы)
+  const lastAll = (() => { try { return JSON.parse(localStorage.getItem('kb-last') || 'null'); } catch { return null; } })();
+  const resume = song.startMode !== 'riff' && lastAll?.id === song.id ? lastAll : null;
+  let positionValid = false; // пока не восстановили место — не перезаписываем его нулём
   const memberName = (id) => members.find((m) => m.id === id)?.name || id;
   const myParts = () => (parts && me ? parts.filter((p) => p.member === me) : []);
   const partsAt = (bar) => (parts || []).filter((p) => bar >= p.from && bar <= p.to);
@@ -147,9 +168,9 @@ export function renderPlayer(view, song, onMeta = null) {
       <button class="btn small" id="spPlus" aria-label="Быстрее">+</button>
       <b class="tnum" id="speedVal">100%</b>
     </div>
-    <button class="btn small" id="btnLoop" title="Повтор">🔁<span class="hide-m"> Повтор</span></button>
-    <button class="btn small" id="btnTrainer" title="Тренажёр: постепенно разгоняет темп">🪜<span class="hide-m"> Разгон</span></button>
-    <button class="btn small" id="btnRec" title="Записать себя поверх минуса">⏺<span class="hide-m"> Запись</span></button>
+    <button class="btn small cap-btn" id="btnLoop" title="Повтор">🔁<span class="cap">Повтор</span></button>
+    <button class="btn small cap-btn" id="btnTrainer" title="Тренажёр: постепенно разгоняет темп">📈<span class="cap">Разгон</span></button>
+    <button class="btn small cap-btn" id="btnRec" title="Записать себя поверх минуса">⏺<span class="cap">Запись</span></button>
     <span class="trainer-badge" id="trainerInfo"></span>
     <button class="btn small hide-m" id="btnMetro" title="Метроном">Метроном</button>
     <button class="btn small hide-m" id="btnCount" title="Отсчёт перед стартом">Отсчёт</button>
@@ -271,6 +292,10 @@ export function renderPlayer(view, song, onMeta = null) {
       $('roleChips').hidden = true;
       if (myParts().length && s.tracks[myParts()[0].track]) viewTrack = myParts()[0].track;
     }
+    if (resume?.track) {
+      const ti = s.tracks.findIndex((t) => t.name === resume.track);
+      if (ti >= 0) viewTrack = ti;
+    }
     buildMixer();
     api.renderTracks([s.tracks[viewTrack]]);
     applyMix();
@@ -294,6 +319,8 @@ export function renderPlayer(view, song, onMeta = null) {
   api.playerReady.on(() => {
     $('btnPlay').disabled = false;
     $('btnPlay').title = 'Играть / пауза (пробел)';
+    // если место восстановили до готовности плеера — повторяем перемотку
+    if (pendingSeek != null) setTimeout(() => { if (pendingSeek != null && !pos.playing) { api.tickPosition = pendingSeek; pos.tick = pendingSeek; draw(true); } }, 50);
   });
   api.midiLoaded.on(() => {
     if (pendingRestore && performance.now() < pendingRestore.until) {
@@ -311,6 +338,7 @@ export function renderPlayer(view, song, onMeta = null) {
   });
   api.playerStateChanged.on((e) => {
     pos.playing = e.state === 1;
+    if (pos.playing) pendingSeek = null;
     if (!pos.playing) saveLast();
     pos.playing ? requestWake() : releaseWake();
     onRecPlayerState(pos.playing);
@@ -752,7 +780,7 @@ export function renderPlayer(view, song, onMeta = null) {
     $('mixer').innerHTML = score.tracks.map((t, i) => `
       <div class="mixer-row role-${roles[i]} ${i === viewTrack ? 'viewing' : ''}" data-i="${i}">
         <span class="dot role-dot"></span>
-        <div class="name">${esc(t.name)}<small>${parts ? [...new Set(parts.filter((p) => p.track === i).map((p) => memberName(p.member)))].join(', ') || roleName(roles[i]) : roleName(roles[i])}</small></div>
+        <div class="name" title="${esc(t.name)}">${esc(prettyTrack(t.name, roles[i]).title)}${prettyTrack(t.name).who ? ` <span class="muted" style="font-weight:500">· ${esc(prettyTrack(t.name).who)}</span>` : ''}<small>${parts ? [...new Set(parts.filter((p) => p.track === i).map((p) => memberName(p.member)))].join(', ') || roleName(roles[i]) : roleName(roles[i])}</small></div>
         <select data-act="role" aria-label="Роль партии">${ROLES.map((r) => `<option value="${r.id}" ${r.id === roles[i] ? 'selected' : ''}>${r.short}</option>`).join('')}</select>
         <button class="btn small ${i === viewTrack ? 'on' : ''}" data-act="view" title="Показать табы этой партии">👁</button>
         <button class="btn small" data-act="mute" title="Заглушить">M</button>
@@ -806,21 +834,29 @@ export function renderPlayer(view, song, onMeta = null) {
           draw(true);
         }
       }, 300);
-    } else if (song.startMode === 'resume') {
-      const last = getLast();
-      if (last?.id === song.id) {
-        if (last.speed) setSpeed(last.speed);
-        if (last.tick) { api.tickPosition = last.tick; pos.tick = last.tick; }
-        toast('Продолжаем с того же места');
-        draw(true);
+    } else if (resume) {
+      if (resume.speed) setSpeed(resume.speed);
+      if (resume.tick > 0) {
+        seekTo(resume.tick);
+        if (song.startMode === 'resume' || resume.bar > 1) toast(`Продолжаем: такт ${resume.bar}, ${resume.speed || 100}%`);
       }
     }
+    positionValid = true;
   }
+  // перемотка, которая переживает готовность плеера (до playerReady позиция может сброситься)
+  function seekTo(tick) {
+    api.tickPosition = tick;
+    pos.tick = tick;
+    lastTick = tick;
+    draw(true);
+    pendingSeek = tick;
+  }
+  let pendingSeek = null;
   const getLast = () => { try { return JSON.parse(localStorage.getItem('kb-last') || 'null'); } catch { return null; } };
   function saveLast() {
-    if (!score) return;
+    if (!score || !positionValid) return;
     try {
-      localStorage.setItem('kb-last', JSON.stringify({ id: song.id, title: song.title, artist: song.artist || '', member: me, track: score.tracks[viewTrack]?.name || '', tick: Math.round(pos.tick), bar: bars.find((b) => pos.tick >= b.start && pos.tick < b.end)?.scoreBar || 1, speed: Math.round(api.playbackSpeed * 100), at: Date.now() }));
+      localStorage.setItem('kb-last', JSON.stringify({ id: song.id, title: song.title, artist: song.artist || '', member: me, track: score.tracks[viewTrack]?.name || '', trackLabel: prettyTrack(score.tracks[viewTrack]?.name, roles[viewTrack]).title, tick: Math.round(pos.tick), bar: bars.find((b) => pos.tick >= b.start && pos.tick < b.end)?.scoreBar || 1, speed: Math.round(api.playbackSpeed * 100), at: Date.now() }));
     } catch {}
   }
   function setViewTrack(i) {
@@ -886,12 +922,16 @@ export function renderPlayer(view, song, onMeta = null) {
     if (mixMode === 'solo') api.changeTrackSolo([tr[viewTrack]], true);
   }
   const timedMuted = new Set();
+  // какие дорожки звучат в режиме «Только я»
+  const soloSet = () => (myParts().length ? new Set(myParts().map((p) => p.track)) : new Set([viewTrack]));
   function updMuteButtons() {
     view.querySelectorAll('.mixer-row').forEach((row) => {
       const i = +row.dataset.i;
       const b = row.querySelector('[data-act="mute"]');
       if (!b) return;
-      b.classList.toggle('on', muted.has(i) || timedMuted.has(i));
+      const soloOff = mixMode === 'solo' && !soloSet().has(i);
+      b.classList.toggle('on', muted.has(i) || timedMuted.has(i) || soloOff);
+      row.classList.toggle('silent', soloOff || muted.has(i) || timedMuted.has(i));
       b.title = timedMuted.has(i) ? 'Заглушено: сейчас ваши такты («Без меня»)' : 'Заглушить';
     });
   }
@@ -930,7 +970,7 @@ export function renderPlayer(view, song, onMeta = null) {
     if (switched && score.tracks[seg.track]) {
       lastWhoBar = -1;
       setViewTrack(seg.track);
-      toast(`Переход: ${score.tracks[mineNow[0].track].name.split('|').pop().trim()}`);
+      toast(`Переход: ${prettyTrack(score.tracks[mineNow[0].track].name, roles[mineNow[0].track]).title}`);
       return;
     }
     let status = '';
@@ -962,9 +1002,7 @@ export function renderPlayer(view, song, onMeta = null) {
     if (!c || !score) return;
     me = c.dataset.member;
     lastMySeg = null;
-    st.profile.member = me;
-    const m = members.find((x) => x.id === me);
-    if (m) st.profile.role = m.role;
+    ss.member = me;
     save();
     lastWhoBar = -1;
     const curBar = curBarAhead();
@@ -1278,10 +1316,13 @@ export function renderPlayer(view, song, onMeta = null) {
 
   // учёт времени практики
   let acc = 0;
+  // перезагрузка/закрытие вкладки — запоминаем место
+  window.addEventListener('pagehide', saveLast);
   const practiceTimer = setInterval(() => {
     if (pos.playing && !document.hidden) {
       acc += 15;
       addMinutes(0.25, song.id, roles[viewTrack]);
+      saveLast();
       if (acc % 60 === 0) renderBest();
     }
   }, 15000);
@@ -1313,6 +1354,7 @@ export function renderPlayer(view, song, onMeta = null) {
     clearInterval(practiceTimer);
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('pagehide', saveLast);
     window.removeEventListener('resize', onResize);
     fitObserver?.disconnect();
     try { api.destroy(); } catch {}

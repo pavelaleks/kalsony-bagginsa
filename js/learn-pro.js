@@ -2,7 +2,7 @@
 import { esc, toast, loadCatalog } from './store.js';
 import { isUnlocked } from './bandlock.js';
 import { TUNINGS, NOTE_NAMES, noteName, fretboardSVG, chordDiagramSVG, strum, pluck, click, audio } from './music.js';
-import { voicings, parseChord, QUALITIES, QUALITY_ORDER, CIRCLE, keyName, diatonic, PROGRESSIONS, pentaPositions, PATTERNS } from './theory.js';
+import { voicings, parseChord, QUALITIES, QUALITY_ORDER, CIRCLE, keyName, diatonic, PROGRESSIONS, pentaPositions, PATTERNS, chordToneNames, chordToneNameMap } from './theory.js';
 import { createJam, blues12, twoFiveOne } from './jam.js';
 
 const KEYS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -15,14 +15,14 @@ const onChips = (el, attr, fn) => el.addEventListener('click', (e) => {
 });
 const midiOf = (frets, tuning = TUNINGS.guitar.strings) => frets.map((f, i) => (f < 0 ? null : tuning[i] + f)).filter((x) => x != null);
 // метки всех нот аккорда/гаммы по всему грифу
-function toneMarks(pcs, rootPc, tuning, frets = 15, hi = new Set(), color = '#ffb547') {
+function toneMarks(pcs, rootPc, tuning, frets = 15, hi = new Set(), color = '#ffb547', names = null) {
   const marks = [];
   tuning.forEach((open, i) => {
     for (let f = 0; f <= frets; f++) {
       const pc = (open + f) % 12;
       if (!pcs.has(pc)) continue;
       const isRoot = pc === rootPc;
-      marks.push({ s: i + 1, f, r: 10, color: isRoot ? '#e8590c' : hi.has(pc) ? color : '#6f6458', label: NOTE_NAMES[pc], ink: '#1a1208' });
+      marks.push({ s: i + 1, f, r: 10, color: isRoot ? '#e8590c' : hi.has(pc) ? color : '#6f6458', label: names?.get(pc) || NOTE_NAMES[pc], ink: '#1a1208' });
     }
   });
   return marks;
@@ -30,8 +30,8 @@ function toneMarks(pcs, rootPc, tuning, frets = 15, hi = new Set(), color = '#ff
 
 // ---------- Аккорды по всему грифу ----------
 export function voicingsTab(body) {
-  let root = 'E', q = 'm';
-  const fromSongs = ['Em', 'Cmaj7', 'G6', 'Am', 'Asus2', 'G', 'Dm', 'C', 'F', 'D', 'A', 'E5', 'A5'];
+  let root = 'E', q = 'm', slash = '';
+  const fromSongs = ['Em', 'Em/B', 'Cmaj7', 'G6', 'Dadd9/F#', 'Dsus2', 'Am', 'Asus2', 'G', 'Dm', 'C', 'F', 'D', 'A', 'Cadd9', 'E5', 'A5'];
   body.innerHTML = `
     <div class="card grid">
       <div class="muted small">Тоника</div>${keyChips('vRoot', root)}
@@ -47,27 +47,29 @@ export function voicingsTab(body) {
     </div>`;
   const $ = (id) => body.querySelector('#' + id);
   function draw(sel = 0) {
-    const name = root + q;
+    const name = root + q + (slash ? '/' + slash : '');
     const c = parseChord(name);
     const pcs = new Set(c.iv.map((i) => (c.root + i) % 12));
     const vs = voicings(name);
+    const names = chordToneNameMap(root, c.iv);
     $('vName').textContent = name;
-    $('vNotes').textContent = `${QUALITIES[q].name} · ноты: ${[...pcs].map((p) => NOTE_NAMES[p]).join(' ')}`;
+    $('vNotes').textContent = `${QUALITIES[q].name}${slash ? `, в басу ${slash}` : ''} · ноты: ${chordToneNames(root, c.iv).join(' ')}`;
     const v = vs[sel];
-    const marks = toneMarks(pcs, c.root, TUNINGS.guitar.strings, 15).map((m) => ({ ...m, opacity: v ? 0.35 : 1 }));
-    if (v) v.frets.forEach((f, i) => f >= 0 && marks.push({ s: i + 1, f, r: 13, color: '#ffb547', label: noteName(TUNINGS.guitar.strings[i] + f) }));
+    const marks = toneMarks(pcs, c.root, TUNINGS.guitar.strings, 15, new Set(), '#ffb547', names).map((m) => ({ ...m, opacity: v ? 0.35 : 1 }));
+    if (v) v.frets.forEach((f, i) => f >= 0 && marks.push({ s: i + 1, f, r: 13, color: '#ffb547', label: names.get((TUNINGS.guitar.strings[i] + f) % 12) || noteName(TUNINGS.guitar.strings[i] + f) }));
     $('vMap').innerHTML = fretboardSVG({ frets: 15, marks });
     $('vList').innerHTML = vs.length
       ? vs.map((x, i) => `<div class="card chord-card ${i === sel ? 'on' : ''}" data-i="${i}"><div class="nm">${x.pos ? x.pos + ' лад' : 'открытый'}</div>${chordDiagramSVG(x)}</div>`).join('')
       : '<p class="muted">Удобных аппликатур не нашлось</p>';
   }
-  onChips($('vRoot'), 'k', (k) => { root = k; draw(); });
-  onChips($('vQual'), 'q', (k) => { q = k; draw(); });
+  onChips($('vRoot'), 'k', (k) => { root = k; slash = ''; draw(); });
+  onChips($('vQual'), 'q', (k) => { q = k; slash = ''; draw(); });
   $('vSongs').onclick = (e) => {
     const b = e.target.closest('[data-n]');
     if (!b) return;
     const c = parseChord(b.dataset.n);
     root = KEYS[c.root]; q = c.q;
+    slash = b.dataset.n.includes('/') ? b.dataset.n.split('/')[1] : '';
     body.querySelectorAll('#vRoot .chip').forEach((x) => x.classList.toggle('on', x.dataset.k === root));
     body.querySelectorAll('#vQual .chip').forEach((x) => x.classList.toggle('on', x.dataset.q === q));
     draw();
@@ -77,7 +79,7 @@ export function voicingsTab(body) {
     if (!card) return;
     const i = +card.dataset.i;
     draw(i);
-    strum(midiOf(voicings(root + q)[i].frets));
+    strum(midiOf(voicings(root + q + (slash ? '/' + slash : ''))[i].frets));
   };
   draw();
 }
@@ -109,13 +111,13 @@ export function circleTab(body) {
       const x1 = cx + Math.cos(ang) * R1 * 0.82, y1 = cy + Math.sin(ang) * R1 * 0.82;
       const x2 = cx + Math.cos(ang) * R2 * 0.7, y2 = cy + Math.sin(ang) * R2 * 0.7;
       o += `<g class="c-key" data-pc="${pc}" data-m="0"><circle cx="${x1}" cy="${y1}" r="26" fill="${selMaj ? '#ffb547' : near ? '#3a2f22' : '#2c2621'}" stroke="#3a322b"/><text x="${x1}" y="${y1 + 6}" text-anchor="middle" font-size="17" font-weight="800" fill="${selMaj ? '#2a1a00' : '#f1e9df'}">${keyName(pc)}</text></g>`;
-      o += `<g class="c-key" data-pc="${rel}" data-m="1"><circle cx="${x2}" cy="${y2}" r="20" fill="${selMin ? '#46d1c0' : '#231e1a'}" stroke="#3a322b"/><text x="${x2}" y="${y2 + 5}" text-anchor="middle" font-size="13" font-weight="700" fill="${selMin ? '#062421' : '#a89a8b'}">${keyName(rel)}m</text></g>`;
+      o += `<g class="c-key" data-pc="${rel}" data-m="1"><circle cx="${x2}" cy="${y2}" r="20" fill="${selMin ? '#46d1c0' : '#231e1a'}" stroke="#3a322b"/><text x="${x2}" y="${y2 + 5}" text-anchor="middle" font-size="13" font-weight="700" fill="${selMin ? '#062421' : '#a89a8b'}">${keyName(rel, true)}m</text></g>`;
     });
     $('cCircle').innerHTML = o + '</svg>';
   }
   function drawKey() {
     const d = diatonic(key, minor);
-    $('cTitle').textContent = `${keyName(key)}${minor ? ' минор' : ' мажор'}: аккорды лада`;
+    $('cTitle').textContent = `${keyName(key, minor)}${minor ? ' минор' : ' мажор'}: аккорды лада`;
     $('cDia').innerHTML = d.map((x) => `<button class="chip dia" data-n="${x.name}"><small>${x.roman}</small> ${x.name}</button>`).join('');
     const progs = PROGRESSIONS.filter((p) => !!p.minor === minor);
     $('cProg').innerHTML = progs.map((p, i) => {
@@ -287,7 +289,8 @@ export function jamTab(body) {
     const chordPcs = new Set(c ? c.iv.map((i) => (c.root + i) % 12) : []);
     const pcs = j.scale === 'chord' ? chordPcs : new Set(SCALE_STEPS[j.scale].map((s) => (kRoot + s) % 12));
     const rootPc = j.scale === 'chord' && c ? c.root : kRoot;
-    const marks = toneMarks(pcs, rootPc, t, 15, chordPcs, '#7bd88f');
+    const names = j.scale === 'chord' && c ? chordToneNameMap(chordName.match(/^[A-G][#b]?/)[0], c.iv) : chordToneNameMap(key, SCALE_STEPS[j.scale]);
+    const marks = toneMarks(pcs, rootPc, t, 15, chordPcs, '#7bd88f', names);
     // «блюзовая нота» — фиолетовая
     if (j.scale === 'blues') marks.forEach((m) => { const pc = (t[m.s - 1] + m.f) % 12; if (pc === (kRoot + 6) % 12) m.color = '#b48cff'; });
     $('jFb').innerHTML = fretboardSVG({ tuning: t, frets: 15, marks });

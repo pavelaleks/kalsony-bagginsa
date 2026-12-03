@@ -582,3 +582,12 @@ button, a, .chip, .stage, select { touch-action: manipulation; }
 .prog-row .btn { min-width: 44px; min-height: 44px; }
 #learnTabs { scrollbar-width: none; }
 #learnTabs::-webkit-scrollbar { display: none; }
+
+/* ---------- Подписи под иконками в плеере, приглушённые дорожки ---------- */
+.transport .cap-btn { flex-direction: column; gap: 0; line-height: 1.05; padding: 4px 8px; min-width: 52px; }
+.transport .cap-btn .cap { font-size: 10px; font-weight: 700; opacity: 0.85; }
+.mixer-row.silent .name { opacity: 0.45; }
+.tuner-scale span:first-child { transform: none; }
+.tuner-scale span:last-child { transform: translateX(-100%); }
+.tuner-scale span { padding: 0 4px; }
+.boot { min-height: 60vh; display: grid; place-items: center; color: var(--muted); font-weight: 700; font-size: 18px; }

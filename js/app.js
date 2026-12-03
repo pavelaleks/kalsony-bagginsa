@@ -39,7 +39,7 @@ async function renderSongs(alive = () => true) {
     .sort((a, b) => a.r - b.r)[0];
   view.innerHTML = `
     <div class="page-head">
-      <div><h1>Песни группы</h1><p class="muted">Табы из Songsterr (Guitar Pro), MusicXML или alphaTex. Партии раскладываются автоматически.</p></div>
+      <div><h1>Песни группы</h1><p class="muted">Настоящие табы с Songsterr: каждая партия отдельно, с аккордами и грифом.</p></div>
       <div class="row">
         <button class="btn primary" id="btnImport">＋ Добавить песню</button>
       </div>
@@ -53,7 +53,7 @@ async function renderSongs(alive = () => true) {
     ${last ? `<a class="card continue-card" href="#/song/${encodeURIComponent(last.id)}/resume">
       <span class="continue-play">▶</span>
       <span><small class="muted">Продолжить с того места</small><b>${esc(last.title)}</b>
-      <small class="muted">${esc(last.track.split('|').pop().trim())} · такт ${last.bar} · ${last.speed}%</small></span>
+      <small class="muted">${esc(last.trackLabel || last.track.split('|').pop().trim())} · такт ${last.bar} · ${last.speed}%</small></span>
     </a>` : ''}
     <div class="quick-links">
       <a class="card quick" href="#/tuner"><b>🎚</b>Тюнер</a>
@@ -108,7 +108,7 @@ async function renderSongs(alive = () => true) {
   view.querySelector('#fileInput').onchange = (e) => importFiles([...e.target.files]);
   view.querySelector('#btnUrl').onclick = async () => {
     const url = view.querySelector('#urlInput').value.trim();
-    if (!url) return;
+    if (!url) return toast('Вставьте ссылку на файл .gp — или нажмите «Выбрать файл»');
     try {
       const r = await fetch(url);
       if (!r.ok) throw new Error(r.status);

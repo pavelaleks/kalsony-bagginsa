@@ -57,10 +57,10 @@ export function renderProgress(view) {
       <div class="badges">${BADGES.map((b) => `<div class="badge ${s.badges[b.id] ? 'got' : ''}"><b>${b.icon}</b>${b.name}</div>`).join('')}</div>
     </div>
     <div class="card grid" style="margin-top:14px" id="bandCard">
-      <div class="row"><h2>Группа онлайн</h2><span class="spacer"></span><button class="btn small" id="bandRefresh" ${syncReady() ? '' : 'hidden'}>⟳ Обновить</button></div>
+      <div class="row"><h2>Общий рейтинг группы <span class="muted small" style="font-weight:500">(необязательно)</span></h2><span class="spacer"></span><button class="btn small" id="bandRefresh" ${syncReady() ? '' : 'hidden'}>⟳ Обновить</button></div>
       <div id="bandBody"></div>
       <details ${syncReady() ? '' : 'open'}>
-        <summary class="muted small" style="cursor:pointer">Настройка подключения</summary>
+        <summary class="muted small" style="cursor:pointer">Для того, кто настраивает (один раз на всю группу)</summary>
         <div class="grid" style="margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
           <label class="field">Моё имя в группе<input type="text" id="sMember" value="${esc(s.sync?.member || s.profile.name || '')}" placeholder="Паша"/></label>
           <label class="field">Код группы (одинаковый у всех)<input type="text" id="sBand" value="${esc(s.sync?.band || '')}" placeholder="kalsony-2026"/></label>
@@ -68,7 +68,7 @@ export function renderProgress(view) {
           <label class="field">Supabase anon key<input type="text" id="sKey" value="${esc(s.sync?.key || '')}" placeholder="eyJhbGciOi..."/></label>
         </div>
         <div class="row" style="margin-top:10px"><button class="btn primary small" id="sSave">Подключить</button>
-        <span class="muted small">Как создать бесплатную базу за 5 минут — в README, раздел «Общий прогресс группы». URL и ключ один человек создаёт и раздаёт остальным.</span></div>
+        <span class="muted small">Технические поля: их заполняет один человек по инструкции из README (раздел «Общий прогресс группы») и присылает остальным. Остальным достаточно вписать своё имя и код группы.</span></div>
       </details>
     </div>
     <div class="card grid" style="margin-top:14px">
@@ -142,7 +142,7 @@ export function renderProgress(view) {
   }
   async function songList() {
     let songs = [];
-    try { songs = await loadCatalog(); } catch {}
+    try { songs = (await loadCatalog()).filter((x) => x.category !== 'riff'); } catch {}
     try { songs = songs.concat(await files.all()); } catch {}
     return songs;
   }
@@ -150,7 +150,7 @@ export function renderProgress(view) {
 
   (async () => {
     let songs = [];
-    try { songs = await loadCatalog(); } catch {}
+    try { songs = (await loadCatalog()).filter((x) => x.category !== 'riff'); } catch {}
     try { songs = songs.concat(await files.all()); } catch {}
     const m = view.querySelector('#matrix');
     if (!m) return;

@@ -31,6 +31,33 @@ export function parseChord(name) {
 }
 export const chordName = (root, q) => NOTE_NAMES[root] + q;
 
+// ---------- Правописание нот: диезы/бемоли по тональности ----------
+const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+const LETTER_PC = [0, 2, 4, 5, 7, 9, 11];
+// имя ноты с нужной буквой: pc 1 + буква C → C#, буква D → Db
+export function spell(pc, letterIdx) {
+  const L = ((letterIdx % 7) + 7) % 7;
+  let d = (((pc - LETTER_PC[L]) % 12) + 12) % 12;
+  if (d > 6) d -= 12;
+  const acc = d === 0 ? '' : d === 1 ? '#' : d === 2 ? '##' : d === -1 ? 'b' : d === -2 ? 'bb' : null;
+  return acc == null ? NOTE_NAMES[pc] : LETTERS[L] + acc;
+}
+const letterOf = (name) => LETTERS.indexOf(String(name)[0].toUpperCase().replace('H', 'B'));
+// буквенный шаг для интервала (в полутонах) внутри аккорда: терция — через одну букву и т.д.
+const IV_LETTER = { 0: 0, 1: 1, 2: 1, 3: 2, 4: 2, 5: 3, 6: 4, 7: 4, 8: 5, 9: 5, 10: 6, 11: 6 };
+// ноты аккорда, правильно названные от его тоники (Cm → C Eb G, C7 → C E G Bb)
+export function chordToneNames(rootName, ivs) {
+  const rootPc = nameToPc(rootName), L = letterOf(rootName);
+  return ivs.map((i) => spell((rootPc + i) % 12, L + IV_LETTER[((i % 12) + 12) % 12]));
+}
+// имя ноты по её высоте внутри аккорда (для подписей на грифе)
+export function chordToneNameMap(rootName, ivs) {
+  const rootPc = nameToPc(rootName);
+  const m = new Map();
+  chordToneNames(rootName, ivs).forEach((n, k) => m.set((rootPc + ivs[k]) % 12, n));
+  return m;
+}
+
 // Все удобные аппликатуры аккорда на грифе (6-струнная гитара, строй high→low).
 // Перебор по «окнам» в 4 лада + открытые струны; без глушения в середине; бас — тоника (или нота после /).
 export function voicings(name, { tuning = TUNINGS.guitar.strings, maxFret = 15, limit = 10 } = {}) {
@@ -107,13 +134,16 @@ export function voicings(name, { tuning = TUNINGS.guitar.strings, maxFret = 15, 
 
 // ---------- Круг квинт ----------
 export const CIRCLE = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5]; // C G D A E B F# Db Ab Eb Bb F
-const FLAT_NAMES = { 1: 'Db', 3: 'Eb', 6: 'F#', 8: 'Ab', 10: 'Bb' };
-export const keyName = (pc) => FLAT_NAMES[pc] || NOTE_NAMES[pc];
+const MAJOR_KEY = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+const MINOR_KEY = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'];
+export const keyName = (pc, minor = false) => (minor ? MINOR_KEY : MAJOR_KEY)[((pc % 12) + 12) % 12];
 export function diatonic(root, minor = false) {
   const steps = minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
   const quals = minor ? ['m', 'dim', '', 'm', 'm', '', ''] : ['', 'm', 'm', '', '', 'm', 'dim'];
   const roman = minor ? ['i', 'ii°', 'III', 'iv', 'v', 'VI', 'VII'] : ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'];
-  return steps.map((s, i) => ({ name: keyName((root + s) % 12) + quals[i], roman: roman[i], deg: i }));
+  const tonic = keyName(root, minor), L = letterOf(tonic);
+  // каждая ступень — следующая буква (E мажор: E F# G# A B C# D#)
+  return steps.map((s, i) => ({ name: spell((root + s) % 12, L + i) + quals[i], roman: roman[i], deg: i }));
 }
 export const PROGRESSIONS = [
   { name: 'Поп-рок: I – V – vi – IV', degs: [0, 4, 5, 3] },
@@ -151,6 +181,7 @@ export function pentaPositions(rootPc, { minor = true, tuning = TUNINGS.guitar.s
         notes.push({ s: si + 1, f: pitch - tuning[si], midi: pitch, root: ((pitch % 12) + 12) % 12 === rootPc });
       }
     }
+    if (notes.some((x) => x.f < 0)) notes.forEach((x) => { x.f += 12; x.midi += 12; }); // не уходим за нулевой лад
     const frets = notes.map((x) => x.f);
     positions.push({ n: p + 1, from: Math.min(...frets), to: Math.max(...frets), notes });
   }
