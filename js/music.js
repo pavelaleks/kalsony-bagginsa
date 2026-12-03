@@ -413,9 +413,9 @@ export function drumKitSVG() {
     ${cym('ride', 330, 62, 64, 9, 'Райд', 170)}
     <g class="kp kp-cym" data-p="hh">
       <line class="kp-stand" x1="44" y1="128" x2="44" y2="268"/>
-      <ellipse class="kp-plate" cx="44" cy="124" rx="38" ry="6"/>
       <ellipse class="kp-plate" cx="44" cy="134" rx="38" ry="6"/>
-      <text x="44" y="108">Хай-хэт</text><text class="kp-open" x="44" y="94">откр.</text>
+      <ellipse class="kp-plate kp-hh-top" cx="44" cy="130" rx="38" ry="6"/>
+      <text x="44" y="108">Хай-хэт</text><text class="kp-open" x="44" y="94">откр.</text><text class="kp-half" x="44" y="94">полуоткр.</text>
       ${kitStick(56, 122)}
     </g>
     <g class="kp kp-pedal" data-p="hhp"><rect x="30" y="262" width="30" height="14" rx="4"/><text x="45" y="294">педаль</text>${kitFoot(45, 262)}</g>

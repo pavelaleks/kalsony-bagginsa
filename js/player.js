@@ -396,7 +396,9 @@ export function renderPlayer(view, song, onMeta = null) {
           const notes = beat.notes.filter((n) => !n.isTieDestination).map((n) => {
             const midi = n.realValue;
             const s = staff.isPercussion || !tuning.length ? null : tuning.length - n.string + 1;
-            return { s, f: n.fret, midi, pad: staff.isPercussion ? drumPadFor(midi) : null, dead: n.isDead };
+            // хай-хэт: в Guitar Pro 7 артикуляция 4 — полуоткрытый, 5 — открытый (обе звучат как MIDI 46)
+            const hh = staff.isPercussion && midi === 46 ? (n.percussionArticulation === 4 ? 'half' : 'open') : staff.isPercussion && [42, 44].includes(midi) ? 'closed' : null;
+            return { s, f: n.fret, midi, hh, pad: staff.isPercussion ? drumPadFor(midi) : null, dead: n.isDead };
           });
           if (notes.length) out.push({ tick: mbl.start + beat.playbackStart, dur: beat.playbackDuration, notes, beat });
         }
@@ -681,6 +683,7 @@ export function renderPlayer(view, song, onMeta = null) {
   }
   // Барабаны: нарисованная установка (по умолчанию) или сетка пэдов
   let drumView = localStorage.getItem('kb-drumview') || 'kit';
+  let hhState = 'closed', lastDrumBeat = null, lastFlashAt = 0, flashT = 0;
   const kitPiece = (n) => (n.midi === 44 ? 'hhp' : n.pad === 'hho' ? 'hh' : n.pad);
   function drumViz(el, cur, next) {
     playerEl.classList.add('is-drum');
@@ -702,23 +705,39 @@ export function renderPlayer(view, song, onMeta = null) {
     const notes = cur?.notes || [];
     const order = ['kick', 'snare', 'hh', 'hhp', 'crash', 'ride', 'tom1', 'tom2', 'floor'];
     const hit = new Set(notes.map(kitPiece));
-    const open = notes.some((n) => n.pad === 'hho');
-    el.querySelector('.dk-now').textContent = notes.length ? order.filter((p) => hit.has(p)).map((p) => (p === 'hh' && open ? 'Хай-хэт откр.' : KIT_NAMES[p])).join(' + ') : '—';
+    const open = notes.some((n) => n.hh === 'open' || n.hh === 'half');
+    const half = notes.some((n) => n.hh === 'half');
+    el.querySelector('.dk-now').textContent = notes.length ? order.filter((p) => hit.has(p)).map((p) => (p === 'hh' && open ? (half ? 'Хай-хэт полуоткр.' : 'Хай-хэт откр.') : KIT_NAMES[p])).join(' + ') : '—';
     if (drumView === 'pads') {
       const ph = new Set(notes.map((n) => n.pad)), pn = new Set(next?.notes.map((n) => n.pad));
       body.innerHTML = `<div class="drumkit">${DRUM_PADS.map((p) => `<div class="pad ${ph.has(p.id) ? 'hit' : ''} ${pn.has(p.id) ? 'next' : ''}">${p.name}</div>`).join('')}</div>`;
       return;
     }
     if (!body.querySelector('svg')) body.innerHTML = drumKitSVG();
+    const svg = body.querySelector('svg');
     const nx = new Set((next?.notes || []).map(kitPiece));
-    body.querySelector('svg').classList.toggle('hh-open', open);
-    body.querySelector('svg').classList.toggle('any', hit.size > 0);
-    body.querySelectorAll('.kp').forEach((g) => {
-      const on = hit.has(g.dataset.p);
-      g.classList.remove('on');
-      if (on) { void g.getBBox(); g.classList.add('on'); } // перезапуск вспышки даже при повторном ударе
-      g.classList.toggle('nx', !on && nx.has(g.dataset.p));
-    });
+    // хай-хэт остаётся открытым до следующего удара по нему (как на настоящей установке)
+    const hhNote = notes.find((n) => n.hh);
+    if (hhNote) hhState = hhNote.hh;
+    svg.classList.toggle('hh-open', hhState === 'open');
+    svg.classList.toggle('hh-half', hhState === 'half');
+    body.querySelectorAll('.kp').forEach((g) => g.classList.toggle('nx', nx.has(g.dataset.p)));
+    // вспышка — короткий импульс в момент удара (длина подстраивается под плотность ритма), а не горение всю долю
+    if (cur && cur !== lastDrumBeat) {
+      lastDrumBeat = cur;
+      const now = performance.now();
+      const ms = Math.max(50, Math.min(130, (now - lastFlashAt) * 0.45));
+      lastFlashAt = now;
+      clearTimeout(flashT);
+      body.querySelectorAll('.kp.on').forEach((g) => g.classList.remove('on'));
+      void svg.getBBox();
+      body.querySelectorAll('.kp').forEach((g) => { if (hit.has(g.dataset.p)) { g.classList.remove('nx'); g.classList.add('on'); } });
+      svg.classList.add('any');
+      flashT = setTimeout(() => {
+        body.querySelectorAll('.kp.on').forEach((g) => g.classList.remove('on'));
+        svg.classList.remove('any');
+      }, ms);
+    }
   }
   function renderViz(ti, active, chordEv) {
     const el = $('viz');

@@ -858,21 +858,25 @@ body.score-full-on { overflow: hidden; }
 .viz .dk-body svg.kit-svg { width: 100%; height: 100%; max-height: 360px; }
 .player.fit .viz .dk-body svg.kit-svg { max-height: none; }
 .kit-svg text { fill: var(--muted); font-size: 13px; font-weight: 700; text-anchor: middle; font-family: inherit; }
-.kit-svg .kp-open { opacity: 0; fill: var(--drums); font-size: 11px; }
-.kit-svg.hh-open .kp-open { opacity: 1; }
+.kit-svg .kp-open, .kit-svg .kp-half { opacity: 0; fill: #ffe24a; font-size: 12px; }
+.kit-svg.hh-open .kp-open, .kit-svg.hh-half .kp-half { opacity: 1; }
+/* хай-хэт: тарелки сомкнуты; открытый — верхняя поднята и наклонена, полуоткрытый — чуть приподнята */
+.kp-hh-top { transform-box: fill-box; transform-origin: center; }
+.kit-svg.hh-open .kp-hh-top { transform: translateY(-12px) rotate(-6deg); }
+.kit-svg.hh-half .kp-hh-top { transform: translateY(-5px) rotate(-3deg); }
 .kp-shell { fill: #3a2f52; stroke: #6c5a8f; stroke-width: 1.5; }
 .kp-head { fill: #e9e4f2; stroke: #8f84a8; stroke-width: 1.5; }
 .kp-stand { stroke: #6b6f78; stroke-width: 3; }
 .kp-plate { fill: #c9a24a; stroke: #8a6a22; stroke-width: 1; }
 .kp-bell { fill: #e0bd62; }
 .kp-pedal rect { fill: #4a4e57; stroke: #6b6f78; }
-.kp .kp-head, .kp .kp-plate, .kp-pedal rect { transition: fill 0.25s, filter 0.25s; }
+
 .kp.nx .kp-head, .kp.nx .kp-plate, .kp-pedal.nx rect { stroke: var(--drums); stroke-width: 3; stroke-dasharray: 5 4; }
 .kp.on .kp-head, .kp.on .kp-plate, .kp-pedal.on rect { fill: #ffe24a; stroke: #fff; stroke-width: 3; stroke-dasharray: none;
-  filter: drop-shadow(0 0 6px #ffe24a) drop-shadow(0 0 16px #ff9f1a); animation: kp-hit 0.2s ease-out; }
+  filter: drop-shadow(0 0 6px #ffe24a) drop-shadow(0 0 16px #ff9f1a);  }
 .kp.on .kp-shell { fill: #ff9f1a; stroke: #fff; }
 .kp.on text { fill: #ffe24a; font-size: 16px; }
-.kp { transition: opacity 0.15s; }
+
 .kit-svg.any .kp:not(.on) { opacity: 0.4; }
 @keyframes kp-hit { from { fill: #fff; } to { fill: #ffe24a; } }
 .dk-now { color: #ffe24a; }
@@ -885,7 +889,7 @@ body.score-full-on { overflow: hidden; }
 .kp-stick line { stroke: #fff; stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 0 2px #000) drop-shadow(0 1px 3px #000); }
 .kp-stick circle { fill: #fff; stroke: #000; stroke-width: 1.5; }
 .kp-foot path { fill: #fff; stroke: #000; stroke-width: 1.5; }
-.kp.on .kp-stick:not(.kp-foot) { transform-box: fill-box; transform-origin: 100% 0%; animation: kp-strike 0.14s ease-out; }
-.kp.on .kp-foot { transform-box: fill-box; transform-origin: 50% 100%; animation: kp-press 0.14s ease-out; }
+.kp.on .kp-stick:not(.kp-foot) { transform-box: fill-box; transform-origin: 100% 0%; animation: kp-strike 0.07s ease-out; }
+.kp.on .kp-foot { transform-box: fill-box; transform-origin: 50% 100%; animation: kp-press 0.07s ease-out; }
 @keyframes kp-strike { from { transform: rotate(-28deg); } to { transform: rotate(0); } }
 @keyframes kp-press { from { transform: translateY(-8px); } to { transform: translateY(0); } }
