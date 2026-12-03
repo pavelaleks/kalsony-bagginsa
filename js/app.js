@@ -225,6 +225,7 @@ async function route() {
     // ссылка-приглашение: .../#/join/<ключ группы> — открываем табы и убираем ключ из адресной строки
     history.replaceState(null, '', location.pathname + '#/songs');
     const invite = decodeURIComponent(arg || '');
+    view.innerHTML = '<div class="boot">Открываю табы группы…</div>';
     rememberInvite(invite); // запомним, даже если сейчас нет сети — проверим, как появится
     const ok = await unlock(invite).catch(() => false);
     toast(ok ? 'Добро пожаловать! Табы группы открыты 🎸' : lastError === 'offline' || !navigator.onLine ? 'Нет интернета — табы откроются, когда появится сеть' : 'Ссылка-приглашение не подошла — скопируйте её целиком из закрепа');
@@ -287,6 +288,25 @@ async function precacheBand() {
     precached = false;
   }
 }
+
+// iPhone: звук сайтов глушится переключателем «Без звука» сбоку. Просим iOS считать приложение
+// музыкальным плеером (Safari 16.4+), а на старых iOS — запускаем беззвучный <audio> по первому касанию.
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+const SILENT_WAV = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=='; // 0,1 с тишины
+let mediaUnlocked = false;
+function unlockMedia() {
+  if (mediaUnlocked) return;
+  mediaUnlocked = true;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+  try {
+    const a = new Audio(SILENT_WAV);
+    a.loop = true;
+    a.setAttribute('playsinline', '');
+    a.volume = 0.01;
+    a.play().catch(() => { mediaUnlocked = false; });
+  } catch { mediaUnlocked = false; }
+}
+['touchend', 'click', 'keydown'].forEach((t) => document.addEventListener(t, unlockMedia, { capture: true, passive: true }));
 
 window.addEventListener('hashchange', route);
 window.addEventListener('kb:progress', updStreak);

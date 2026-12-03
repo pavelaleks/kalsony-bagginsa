@@ -3,14 +3,14 @@ import { getState, save, addMinutes, toast } from './store.js';
 import { audio, drum } from './music.js';
 
 const ROWS = [
-  { id: 'crash', name: 'Крэш' },
-  { id: 'ride', name: 'Райд' },
-  { id: 'hho', name: 'Хэт откр.' },
-  { id: 'hh', name: 'Хай-хэт' },
-  { id: 'tom1', name: 'Том' },
-  { id: 'floor', name: 'Напольный' },
-  { id: 'snare', name: 'Малый' },
-  { id: 'kick', name: 'Бочка' },
+  { id: 'crash', name: 'Крэш', short: 'Крэш' },
+  { id: 'ride', name: 'Райд', short: 'Райд' },
+  { id: 'hho', name: 'Хэт откр.', short: 'Хэт о' },
+  { id: 'hh', name: 'Хай-хэт', short: 'Хэт' },
+  { id: 'tom1', name: 'Том', short: 'Том' },
+  { id: 'floor', name: 'Напольный', short: 'Напол' },
+  { id: 'snare', name: 'Малый', short: 'Малый' },
+  { id: 'kick', name: 'Бочка', short: 'Бочка' },
 ];
 const g = (o) => Object.fromEntries(ROWS.map((r) => [r.id, (o[r.id] || '................').split('').map((c) => (c === 'x' ? 1 : c === 'X' ? 2 : 0))]));
 const GROOVES = [
@@ -41,23 +41,25 @@ export function renderDrums(view) {
       <a class="btn" href="#/songs">Учить партию в песне →</a>
     </div>
     <div class="card grid">
-      <div class="chips" id="grooves">${GROOVES.map((x, i) => `<button class="chip ${i === 0 ? 'on' : ''}" data-i="${i}">${x.name}</button>`).join('')}</div>
+      <div class="chips scroll" id="grooves">${GROOVES.map((x, i) => `<button class="chip ${i === 0 ? 'on' : ''}" data-i="${i}">${x.name}</button>`).join('')}</div>
       <div class="seq" id="seq"></div>
       <p class="muted small">Тап по клетке — удар, ещё тап — акцент, ещё — убрать. Счёт: «раз-е-и-а, два-е-и-а…»</p>
     </div>
-    <div class="card grid">
-      <div class="beat-lights" id="lights">${[0, 1, 2, 3].map((i) => `<i class="${i === 0 ? 'first' : ''}"></i>`).join('')}</div>
-      <div class="big-timer" id="bpm">${tempo}<span class="muted" style="font-size:18px"> BPM</span></div>
-      <div class="row" style="justify-content:center">
-        <button class="btn" id="tMinus">−5</button>
-        <input type="range" id="tempo" min="40" max="220" value="${tempo}" style="max-width:360px"/>
-        <button class="btn" id="tPlus">+5</button>
-        <button class="btn" id="tap">Тап-темп</button>
+    <div class="card grid drum-bar">
+      <div class="drum-bar-row">
+        <button class="btn primary drum-play" id="play" aria-label="Старт / стоп">▶</button>
+        <div class="drum-tempo">
+          <button class="btn" id="tMinus" aria-label="Медленнее">−</button>
+          <div class="drum-bpm"><b id="bpm">${tempo}</b><small>BPM</small></div>
+          <button class="btn" id="tPlus" aria-label="Быстрее">+</button>
+        </div>
+        <button class="btn" id="tap">Тап</button>
       </div>
-      <div class="row" style="justify-content:center">
-        <button class="btn primary" id="play" style="min-width:140px">▶ Старт</button>
-        <button class="btn on" id="clickBtn">Метроном</button>
-        <button class="btn on" id="grooveBtn">Грув</button>
+      <div class="beat-lights" id="lights">${[0, 1, 2, 3].map((i) => `<i class="${i === 0 ? 'first' : ''}"></i>`).join('')}</div>
+      <div class="row drum-opts">
+        <input type="range" id="tempo" min="40" max="220" value="${tempo}" aria-label="Темп"/>
+        <button class="btn small on" id="clickBtn">Метроном</button>
+        <button class="btn small on" id="grooveBtn">Грув</button>
       </div>
     </div>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
@@ -84,7 +86,7 @@ export function renderDrums(view) {
 
   function drawSeq() {
     $('seq').innerHTML = `<div class="count-row"><span></span>${COUNT.map((c, i) => `<span data-c="${i}">${c}</span>`).join('')}</div>` +
-      ROWS.map((r) => `<div class="seq-row"><span class="lbl">${r.name}</span>${pattern[r.id].map((v, i) => `<button class="seq-cell ${i % 4 === 0 ? 'beat' : ''} ${v === 1 ? 'on' : v === 2 ? 'accent' : ''}" data-r="${r.id}" data-i="${i}" aria-label="${r.name} ${COUNT[i]}"></button>`).join('')}</div>`).join('');
+      ROWS.map((r) => `<div class="seq-row"><span class="lbl"><span class="lbl-full">${r.name}</span><span class="lbl-short">${r.short}</span></span>${pattern[r.id].map((v, i) => `<button class="seq-cell ${i % 4 === 0 ? 'beat' : ''} ${v === 1 ? 'on' : v === 2 ? 'accent' : ''}" data-r="${r.id}" data-i="${i}" aria-label="${r.name} ${COUNT[i]}"></button>`).join('')}</div>`).join('');
   }
   drawSeq();
   const updBest = () => ($('best').textContent = `Ваш рекорд на «${grooveName}»: ${st.drums.bestTempo[grooveName] || '—'} BPM`);
@@ -111,7 +113,7 @@ export function renderDrums(view) {
   function setTempo(t) {
     tempo = Math.max(40, Math.min(220, Math.round(t)));
     $('tempo').value = tempo;
-    $('bpm').firstChild.textContent = tempo;
+    $('bpm').textContent = tempo;
   }
   $('tempo').oninput = (e) => setTempo(+e.target.value);
   $('tMinus').onclick = () => setTempo(tempo - 5);
@@ -186,14 +188,16 @@ export function renderDrums(view) {
     timer = setInterval(schedule, 25);
     schedule();
     raf = requestAnimationFrame(vis);
-    $('play').textContent = '■ Стоп';
+    $('play').textContent = '■';
+    $('play').classList.add('on');
   }
   function stop() {
     playing = false;
     clearInterval(timer);
     cancelAnimationFrame(raf);
     visQueue.length = 0;
-    $('play').textContent = '▶ Старт';
+    $('play').textContent = '▶';
+    $('play').classList.remove('on');
     const min = (Date.now() - startedAt) / 60000;
     if (min > 0.2) {
       addMinutes(min);

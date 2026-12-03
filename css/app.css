@@ -634,3 +634,34 @@ body.printing { overflow: hidden; }
   .player-head { position: sticky; top: 0; z-index: 35; background: var(--bg); margin: -16px -12px 0; padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px; box-shadow: 0 6px 12px -8px rgba(0, 0, 0, 0.6); }
   .player-head .back { min-width: 48px; min-height: 44px; }
 }
+
+/* ---------- Барабаны: управление всегда под рукой ---------- */
+.drum-bar { gap: 10px; }
+.drum-bar-row { display: flex; align-items: center; gap: 10px; }
+.drum-play { width: 64px; height: 64px; border-radius: 50%; font-size: 24px; flex: none; }
+.drum-play.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.drum-tempo { display: flex; align-items: center; gap: 6px; flex: 1; justify-content: center; }
+.drum-tempo .btn { min-width: 52px; min-height: 48px; font-size: 22px; }
+.drum-bpm { text-align: center; min-width: 64px; line-height: 1; }
+.drum-bpm b { display: block; font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.drum-bpm small { color: var(--muted); font-size: 11px; }
+#tap { min-height: 48px; }
+.drum-opts input[type=range] { flex: 1; min-width: 120px; }
+@media (max-width: 820px), (max-height: 500px) {
+  .drum-bar { position: sticky; bottom: calc(var(--nav-h) + var(--safe-b) + 6px); z-index: 20; box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.45); padding: 10px 12px; }
+  .drum-bar .beat-lights i { width: 16px; height: 16px; }
+  .seq-cell { height: 36px; }
+  .seq { gap: 3px; }
+}
+
+.chips.scroll > .chip { flex: none; }
+.lbl-short { display: none; }
+@media (max-width: 820px) {
+  .lbl-full { display: none; }
+  .lbl-short { display: inline; }
+  .seq-row, .count-row { grid-template-columns: 38px repeat(16, minmax(0, 1fr)) !important; gap: 2px !important; }
+  .seq-row .lbl { font-size: 10px; }
+  .count-row { font-size: 9px; }
+  .seq { overflow-x: visible; }
+  .seq-cell { border-radius: 4px; }
+}

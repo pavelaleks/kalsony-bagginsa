@@ -16,7 +16,9 @@ if (!pass || pass.length < 6) {
   process.exit(1);
 }
 const { subtle } = globalThis.crypto;
-const ITER = 600000; // рекомендация OWASP для PBKDF2-SHA256
+// Ключ группы — 25 случайных символов (~128 бит): подобрать нельзя при любом числе итераций,
+// а 600 тыс. итераций на старых телефонах и во встроенных браузерах считаются 20+ секунд.
+const ITER = 20000;
 const outDir = join(root, 'songs', 'band');
 mkdirSync(outDir, { recursive: true });
 
