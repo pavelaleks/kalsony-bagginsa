@@ -2,6 +2,7 @@
 import { decryptFile } from './bandlock.js';
 import { voicings } from './theory.js';
 import { micMode, micErrorText } from './music.js';
+import { isLeader, openLineupEditor } from './leader.js';
 import { recs, ROLES, songState, getState, save, addMinutes, toast, esc, READINESS, roleName } from './store.js';
 import { fretboardSVG, fretboardVerticalSVG, chordDiagramSVG, pianoSVG, findChord, detectChord, noteName, DRUM_PADS, drumPadFor } from './music.js';
 
@@ -81,6 +82,7 @@ export function renderPlayer(view, song, onMeta = null) {
         <div class="muted small">${esc(song.artist || '')}${song.demo ? ' · <span style="color:var(--accent)">учебная аранжировка</span>' : ''}</div>
       </div>
       <div class="spacer"></div>
+      ${isLeader() ? '<button class="btn small" id="lineupBtn" title="Кто что играет (руководитель)">👥</button>' : ''}
       <button class="btn small lyr-toggle" id="lyrToggle" hidden title="Показать/скрыть слова">🎤</button>
       <div class="tabs" id="viewSeg">
         <button data-v="focus">Фокус</button><button data-v="score">Табы</button><button data-v="both" class="hide-m">Оба</button>
@@ -555,6 +557,7 @@ export function renderPlayer(view, song, onMeta = null) {
       ? `<div class="lyr-wait">♪ проигрыш — слова с такта ${barOfTick(line.start)}</div><div class="lyr-next">${joinWords(line.words)}</div>`
       : `<div class="lyr-line">${joinWords(line.words, cur)}</div>${next ? `<div class="lyr-next">${joinWords(next.words)}</div>` : ''}`;
   }
+  view.querySelector('#lineupBtn')?.addEventListener('click', () => score && showLineupEditor());
   $('lyrToggle').addEventListener('click', () => {
     lyrOn = !lyrOn;
     localStorage.setItem('kb-lyrics', lyrOn ? 'on' : 'off');
@@ -963,7 +966,17 @@ export function renderPlayer(view, song, onMeta = null) {
     pos.tick = a.start;
     return true;
   }
+  function showLineupEditor() {
+    openLineupEditor({ score, songId: song.id, title: song.title, prettyTrack, roles,
+      onSaved: () => {
+        // перерисовать плеер с новым составом (и убрать «/lineup» из адреса, чтобы окно не открылось снова)
+        const plain = '#/song/' + encodeURIComponent(song.id);
+        if (location.hash !== plain) location.hash = plain;
+        else window.dispatchEvent(new HashChangeEvent('hashchange'));
+      } });
+  }
   function applyStart() {
+    if (song.startMode === 'lineup' && isLeader()) { setTimeout(showLineupEditor, 400); }
     const riff = song.riff;
     if (song.startMode === 'riff' && riff) {
       if (score.tracks[riff.track] && riff.track !== viewTrack) setViewTrack(riff.track);

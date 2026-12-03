@@ -125,3 +125,17 @@ export async function decryptFile(url) {
   if (!(await isUnlocked())) throw new Error('Ключ группы сменился — откройте новую ссылку-приглашение');
   return open(key, fresh);
 }
+
+// Режим руководителя: зашифровать файл песни ключом группы (тем же, что открывает табы)
+export async function encryptForBand(bytes) {
+  if (!(await isUnlocked())) throw new Error('Сначала откройте табы группы ссылкой-приглашением');
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(RAW_KEY) || 'null'); } catch {}
+  if (!saved?.k) throw new Error('Нет ключа группы на этом устройстве — откройте ссылку-приглашение ещё раз');
+  const k = await crypto.subtle.importKey('raw', b64(saved.k), { name: 'AES-GCM' }, false, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, bytes));
+  const out = new Uint8Array(12 + ct.length);
+  out.set(iv); out.set(ct, 12);
+  return out;
+}

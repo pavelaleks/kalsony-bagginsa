@@ -50,8 +50,13 @@ if (meta) {
 }
 
 const list = JSON.parse(readFileSync(join(root, 'songs', 'private', 'index.json'), 'utf8'));
+// песни, добавленные руководителем с телефона (их нет в songs/private) — сохраняем как есть
+const prevPath = join(outDir, 'index.json');
+const prev = existsSync(prevPath) ? JSON.parse(readFileSync(prevPath, 'utf8')) : [];
+const privateIds = new Set(list.map((s) => s.id));
+const fromPhone = prev.filter((e) => !privateIds.has(e.id) && existsSync(join(root, e.file)));
 const index = [];
-const keep = new Set(); // удаляем только устаревшие *.enc, json-файлы (состав группы и т.п.) не трогаем
+const keep = new Set(fromPhone.map((e) => e.file.split('/').pop())); // удаляем только устаревшие *.enc; json и песни с телефона не трогаем
 for (const s of list) {
   const bytes = readFileSync(join(root, s.file));
   const name = `${s.id}.enc`;
@@ -62,5 +67,7 @@ for (const s of list) {
   console.log('зашифровано:', s.title, `(${bytes.length} байт)`);
 }
 for (const f of readdirSync(outDir)) if (f.endsWith('.enc') && !keep.has(f)) unlinkSync(join(outDir, f));
+index.push(...fromPhone);
+if (fromPhone.length) console.log('песни с телефона руководителя сохранены:', fromPhone.length);
 writeFileSync(join(outDir, 'index.json'), JSON.stringify(index, null, 2) + '\n');
 console.log('готово:', index.length, 'песен → songs/band/');

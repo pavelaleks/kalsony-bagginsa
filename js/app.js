@@ -3,6 +3,7 @@ import { renderPlayer } from './player.js';
 import { renderLearn } from './learn.js';
 import { renderDrums } from './drums.js';
 import { renderTuner } from './tuner.js';
+import { isLeader, renderLeader, uploadSongForBand } from './leader.js';
 import { unlock, isUnlocked, rememberInvite, pendingInvite, lastError } from './bandlock.js';
 
 const view = document.getElementById('view');
@@ -11,7 +12,10 @@ let cleanup = null;
 const demoSongs = loadCatalog;
 async function allSongs() {
   const [demo, local] = await Promise.all([demoSongs(), files.all().catch(() => [])]);
-  return [...demo, ...local.map((f) => ({ id: f.id, title: f.title, artist: f.artist, format: f.format, local: true, added: f.added }))];
+  const ids = new Set(demo.map((x) => x.id));
+  // песня, добавленная руководителем, хранится локально, пока не появится в общем списке
+  local.filter((f) => ids.has(f.id)).forEach((f) => files.del(f.id).catch(() => {}));
+  return [...demo, ...local.filter((f) => !ids.has(f.id)).map((f) => ({ id: f.id, title: f.title, artist: f.artist, format: f.format, local: !f.band, uploading: !!f.band, added: f.added }))];
 }
 
 // ---------- Песни ----------
@@ -31,7 +35,7 @@ async function renderSongs(alive = () => true) {
     <div class="page-head">
       <div><h1>Песни группы</h1><p class="muted">Настоящие табы с Songsterr: каждая партия отдельно, с аккордами и грифом.</p></div>
       <div class="row">
-        <button class="btn primary" id="btnImport">＋ Добавить песню</button>
+        ${isLeader() ? '<button class="btn primary" id="btnImport">＋ Добавить песню</button>' : ''}
       </div>
     </div>
 
@@ -47,15 +51,16 @@ async function renderSongs(alive = () => true) {
       <span><small class="muted">Продолжить с того места</small><b>${esc(last.title)}</b>
       <small class="muted">${esc(last.trackLabel || last.track.split('|').pop().trim())} · такт ${last.bar} · ${last.speed}%</small></span>
     </a>` : ''}
-    <div class="import-zone card" id="importZone" hidden>
+    ${isLeader() ? `<div class="import-zone card" id="importZone" hidden>
       <div class="row"><h2>Добавить песню</h2><span class="spacer"></span><button class="btn small ghost" id="closeImport">✕</button></div>
       <ol class="add-steps">
         <li>На Songsterr откройте песню → «⋯» (внизу справа) → <b>«Скачать таб»</b> → <b>Guitar Pro</b>. Файл сохранится в «Загрузки» / «Файлы».</li>
         <li>Нажмите кнопку ниже и выберите этот файл.</li>
       </ol>
       <label class="btn primary add-file">📂 Выбрать файл с песней<input type="file" id="fileInput" accept=".gp,.gp3,.gp4,.gp5,.gpx,.gp7,.musicxml,.xml,.mxl,.tex,.txt" multiple hidden/></label>
-      <p class="muted small">Песня появится только на этом устройстве. Чтобы она была у всей группы — пришлите ссылку на песню в Songsterr в чат: её добавят в общий список.</p>
-    </div>
+      <p class="muted small">Песня зашифруется ключом группы и появится у всех через 1–2 минуты. Потом спрошу, кто что играет.</p>
+      <p class="small" id="upMsg"></p>
+    </div>` : ''}
 
     <div class="row" style="margin:18px 0 10px"><h2>Репертуар</h2><span class="muted small">${songs.length} ${songs.length % 10 === 1 && songs.length % 100 !== 11 ? 'песня' : [2, 3, 4].includes(songs.length % 10) && ![12, 13, 14].includes(songs.length % 100) ? 'песни' : 'песен'}</span></div>
     <div class="song-list">
@@ -82,9 +87,11 @@ async function renderSongs(alive = () => true) {
     tryUnlock(text);
   });
   const zone = view.querySelector('#importZone');
-  view.querySelector('#btnImport').onclick = () => { zone.hidden = false; zone.scrollIntoView({ behavior: 'smooth' }); };
-  view.querySelector('#closeImport').onclick = () => (zone.hidden = true);
-  view.querySelector('#fileInput').onchange = (e) => importFiles([...e.target.files]);
+  if (zone) {
+    view.querySelector('#btnImport').onclick = () => { zone.hidden = false; zone.scrollIntoView({ behavior: 'smooth' }); };
+    view.querySelector('#closeImport').onclick = () => (zone.hidden = true);
+    view.querySelector('#fileInput').onchange = (e) => importFiles([...e.target.files]);
+  }
 
   view.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async (e) => {
     e.preventDefault(); e.stopPropagation();
@@ -100,29 +107,27 @@ function songCard(s) {
       <div class="muted">${esc(s.artist || '')}</div>
     </div>
     <div class="meta">
-      ${s.demo ? '<span class="tag demo">демо</span>' : ''}${s.source ? `<span class="tag" style="color:var(--good)">${esc(s.source)}</span>` : ''}${s.local ? '<span class="tag">на этом устройстве</span>' : ''}
+      ${s.uploading ? '<span class="tag" style="color:var(--accent)">появляется у группы…</span>' : ''}${s.demo ? '<span class="tag demo">демо</span>' : ''}${s.source ? `<span class="tag" style="color:var(--good)">${esc(s.source)}</span>` : ''}${s.local ? '<span class="tag">на этом устройстве</span>' : ''}
       ${s.key ? `<span class="tag">тональность ${esc(s.key)}</span>` : ''}${s.tempo ? `<span class="tag">${s.tempo} BPM</span>` : ''}
     </div>
     ${s.local ? `<div class="row"><span class="spacer"></span><button class="btn small ghost" data-del="${esc(s.id)}">Удалить</button></div>` : ''}
   </a>`;
 }
+// Руководитель: песня сразу для всей группы (шифрование + GitHub), затем «Кто что играет»
 async function importFiles(list) {
-  let lastId = null;
-  for (const f of list) {
-    const ext = f.name.split('.').pop().toLowerCase();
-    const id = 'local-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
-    const base = f.name.replace(/\.[^.]+$/, '');
-    const [artist, title] = base.includes(' - ') ? base.split(' - ', 2) : ['', base];
-    if (ext === 'tex' || ext === 'txt') {
-      await files.put({ id, title, artist, format: 'tex', text: await f.text(), added: Date.now() });
-    } else {
-      await files.put({ id, title, artist, format: 'binary', data: await f.arrayBuffer(), added: Date.now() });
-    }
-    lastId = id;
-  }
-  if (lastId) {
-    toast(list.length > 1 ? `Добавлено песен: ${list.length}` : 'Песня добавлена');
-    location.hash = '#/song/' + lastId;
+  if (!isLeader()) return;
+  const f = list[0];
+  if (!f) return;
+  const msg = view.querySelector('#upMsg');
+  const step = (t) => { if (msg) { msg.style.color = 'var(--muted)'; msg.textContent = t; } };
+  try {
+    const { entry, bytes } = await uploadSongForBand(f, step);
+    // локальная копия — чтобы сразу открыть песню, пока сайт обновляется
+    await files.put({ id: entry.id, title: entry.title, artist: entry.artist, format: 'binary', data: bytes.buffer, band: true, added: Date.now() });
+    toast(`«${entry.title}» добавлена для всей группы`);
+    location.hash = '#/song/' + encodeURIComponent(entry.id) + '/lineup';
+  } catch (err) {
+    if (msg) { msg.style.color = 'var(--bad)'; msg.textContent = err.message; }
   }
 }
 
@@ -140,7 +145,7 @@ async function openSong(id, mode) {
     view.innerHTML = '<div class="empty">Песня не найдена. <a href="#/songs">К списку</a></div>';
     return null;
   }
-  return renderPlayer(view, rec, async (title, artist) => {
+  return renderPlayer(view, { ...rec, startMode: mode, parts: lineup.songs?.[rec.id] || null, members: lineup.members || [] }, async (title, artist) => {
     if (title === rec.title && (artist || '') === (rec.artist || '')) return;
     rec.title = title;
     rec.artist = artist || rec.artist;
@@ -180,6 +185,7 @@ async function route() {
   else if (page === 'learn') cleanup = renderLearn(view, arg);
   else if (page === 'drums') cleanup = renderDrums(view);
   else if (page === 'tuner') cleanup = renderTuner(view);
+  else if (page === 'leader') renderLeader(view);
   else if (page === 'progress') { location.hash = '#/songs'; return; }
   else await renderSongs(() => my === routeId);
 }

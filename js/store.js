@@ -125,6 +125,9 @@ export const ROLES = [
 
 // Состав группы и распределение партий по песням
 let lineupP = null;
+export function setLineupCache(obj) {
+  lineupP = Promise.resolve(obj);
+}
 export function loadLineup() {
   lineupP ||= fetch('songs/band/lineup.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : { members: [], songs: {} })).catch(() => ({ members: [], songs: {} }));
   return lineupP;
