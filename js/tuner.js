@@ -1,5 +1,5 @@
 // Тюнер для гитары и баса: микрофон → определение высоты (автокорреляция) → нота и отклонение в центах.
-import { audio, pluck, noteName, NOTE_RU } from './music.js';
+import { audio, pluck, noteName, NOTE_RU, micMode, micErrorText } from './music.js';
 import { esc } from './store.js';
 
 // строй: от толстой струны к тонкой (как струны видны на гитаре сверху вниз в руках)
@@ -59,6 +59,7 @@ export function renderTuner(view) {
         <div class="tuner-needle" id="tNeedle"></div>
       </div>
       <div class="tuner-hint" id="tHint">Нажмите «Включить микрофон»</div>
+      <div class="tuner-level" title="Громкость с микрофона"><i id="tLevel"></i></div>
       <div class="tuner-strings" id="tStrings"></div>
       <div class="row" style="justify-content:center">
         <button class="btn primary" id="tStart" style="min-width:220px;min-height:52px">🎤 Включить микрофон</button>
@@ -87,13 +88,19 @@ export function renderTuner(view) {
   };
 
   async function start() {
+    // звук запускаем прямо в нажатии (iPhone иначе не даст), режим — «запись»
+    const a = audio();
+    micMode(true);
+    $('tHint').textContent = 'Запрашиваю доступ к микрофону…';
     try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new TypeError('no mediaDevices');
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    } catch {
-      $('tHint').textContent = 'Нет доступа к микрофону — разрешите его в настройках браузера';
+    } catch (err) {
+      micMode(false);
+      $('tHint').textContent = micErrorText(err);
       return;
     }
-    const a = audio();
+    try { await a.resume(); } catch {}
     src = a.createMediaStreamSource(stream);
     an = a.createAnalyser();
     an.fftSize = 8192; // хватает для низкой «си» на 5-струнном басе
@@ -108,6 +115,7 @@ export function renderTuner(view) {
     stream?.getTracks().forEach((t) => t.stop());
     try { src?.disconnect(); } catch {}
     stream = src = an = null;
+    micMode(false);
     try { wake?.release(); } catch {}
     wake = null;
     $('tStart').textContent = '🎤 Включить микрофон';
@@ -118,7 +126,8 @@ export function renderTuner(view) {
     raf = requestAnimationFrame(loop);
     if (!an) return;
     an.getFloatTimeDomainData(buf);
-    const { f } = detectPitch(buf, audio().sampleRate);
+    const { f, rms } = detectPitch(buf, audio().sampleRate);
+    $('tLevel').style.width = `${Math.min(100, Math.round((rms || 0) * 600))}%`; // видно, что микрофон слышит
     const now = performance.now();
     if (!f) {
       if (now - lastShown > 1500) { $('tNeedle').style.opacity = 0.3; $('tHint').textContent = 'Слушаю… дёрните струну'; }

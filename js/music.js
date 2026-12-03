@@ -364,3 +364,20 @@ export function fretboardVerticalSVG({ tuning = TUNINGS.guitar.strings, frets = 
   }
   return o + '</svg>';
 }
+
+// iPhone: режим «плеер» (звук и в беззвучном режиме) не даёт включить микрофон.
+// На время тюнера/записи переключаемся в «запись и воспроизведение», потом обратно.
+export function micMode(on) {
+  window.kbMicActive = on;
+  try { if (navigator.audioSession) navigator.audioSession.type = on ? 'play-and-record' : 'playback'; } catch {}
+  try { if (on) window.kbSilentAudio?.pause(); else window.kbSilentAudio?.play().catch(() => {}); } catch {}
+}
+// Понятная причина, почему микрофон не включился
+export function micErrorText(err) {
+  if (!navigator.mediaDevices?.getUserMedia) return 'Этот браузер не даёт доступ к микрофону (например, встроенный браузер Telegram). Откройте приложение в Safari или Chrome.';
+  const n = err?.name || '';
+  if (n === 'NotAllowedError' || n === 'SecurityError') return 'Доступ к микрофону запрещён. iPhone: Настройки → Safari → Микрофон → «Разрешить» (или «аА» в адресной строке → Настройки сайта). Android: значок замка → Разрешения.';
+  if (n === 'NotFoundError') return 'Микрофон не найден.';
+  if (n === 'NotReadableError') return 'Микрофон занят другим приложением (звонок, диктофон). Закройте его и попробуйте снова.';
+  return 'Не получилось включить микрофон: ' + (err?.message || n || 'неизвестная ошибка');
+}

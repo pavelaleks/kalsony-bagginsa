@@ -1,6 +1,7 @@
 // Плеер песни: табы (alphaTab), разложение по партиям, живой гриф, бегущая лента, тренажёр скорости.
 import { decryptFile } from './bandlock.js';
 import { voicings } from './theory.js';
+import { micMode, micErrorText } from './music.js';
 import { recs, ROLES, songState, getState, save, addMinutes, toast, esc, READINESS, roleName } from './store.js';
 import { fretboardSVG, fretboardVerticalSVG, chordDiagramSVG, pianoSVG, findChord, detectChord, noteName, DRUM_PADS, drumPadFor } from './music.js';
 
@@ -1381,14 +1382,16 @@ export function renderPlayer(view, song, onMeta = null) {
   let recStarting = false;
   async function startRec() {
     if (rec || recStarting) return; // защита от двойного нажатия, пока браузер спрашивает микрофон
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast('Браузер не поддерживает запись с микрофона');
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast(micErrorText(null));
     stopTake();
     let stream;
     recStarting = true;
+    micMode(true); // iPhone: режим «запись и воспроизведение», иначе микрофон не включится
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    } catch {
-      return toast('Нет доступа к микрофону — разрешите его в настройках браузера');
+    } catch (err) {
+      micMode(false);
+      return toast(micErrorText(err));
     } finally {
       recStarting = false;
     }
@@ -1414,6 +1417,7 @@ export function renderPlayer(view, song, onMeta = null) {
     r.endedAt = performance.now();
     if (r.recorder.state !== 'inactive') r.recorder.stop();
     r.stream.getTracks().forEach((t) => t.stop());
+    micMode(false);
     if (pos.playing) api.pause();
     setRecUI(false);
   }
