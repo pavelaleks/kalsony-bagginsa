@@ -24,7 +24,6 @@ async function renderSongs(alive = () => true) {
   if (!locked && allList.some((x) => x.encrypted)) precacheBand();
   const visible = locked ? allList.filter((x) => !x.encrypted) : allList;
   const songs = visible.filter((x) => x.category !== 'riff');
-  const riffCount = visible.length - songs.length;
   let last = null;
   try { last = JSON.parse(localStorage.getItem('kb-last') || 'null'); } catch {}
   if (last && !visible.some((x) => x.id === last.id)) last = null;
@@ -48,12 +47,6 @@ async function renderSongs(alive = () => true) {
       <span><small class="muted">Продолжить с того места</small><b>${esc(last.title)}</b>
       <small class="muted">${esc(last.trackLabel || last.track.split('|').pop().trim())} · такт ${last.bar} · ${last.speed}%</small></span>
     </a>` : ''}
-    <div class="quick-links">
-      <a class="card quick" href="#/tuner"><b><svg class="ico-svg" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M3 16a9 9 0 0 1 18 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5.5 10.5l1.2 1M12 6.5v1.6M18.5 10.5l-1.2 1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 16l3.5-5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="16" r="1.8" fill="currentColor"/></svg></b>Тюнер</a>
-      <a class="card quick" href="#/learn/riffs"><b>🎸</b>Риффы${riffCount ? ` <small class="muted">${riffCount}</small>` : ''}</a>
-      <a class="card quick" href="#/learn/jam"><b>🎷</b>Джем</a>
-      <a class="card quick" href="#/learn/voicings"><b>🖐</b>Аккорды</a>
-    </div>
     <div class="import-zone card" id="importZone" hidden>
       <div class="row"><h2>Добавить песню</h2><span class="spacer"></span><button class="btn small ghost" id="closeImport">✕</button></div>
       <p class="muted small">На Songsterr откройте песню → меню «⋯» / Export → <b>Guitar Pro</b>. Перетащите файл сюда или выберите.
