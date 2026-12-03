@@ -217,6 +217,11 @@ export function renderPlayer(view, song, onMeta = null) {
     const mine = roleTrackIdx(myRole);
     viewTrack = mine >= 0 ? mine : 0;
     if (parts) {
+      view.querySelectorAll('#memberChips .chip').forEach((c) => {
+        const t = parts.find((p) => p.member === c.dataset.member)?.track;
+        if (t != null && roles[t]) c.className = `chip role role-${roles[t]}`;
+        else c.style.opacity = 0.4;
+      });
       $('memberChips').hidden = false;
       $('roleChips').hidden = true;
       if (myParts().length && s.tracks[myParts()[0].track]) viewTrack = myParts()[0].track;
@@ -236,6 +241,14 @@ export function renderPlayer(view, song, onMeta = null) {
     $('btnPlay').title = 'Играть / пауза (пробел)';
   });
   api.midiLoaded.on(() => {
+    if (pendingRestore && performance.now() < pendingRestore.until) {
+      const r = pendingRestore;
+      pendingRestore = null;
+      api.tickPosition = r.tick;
+      pos.tick = r.tick;
+      if (r.play) setTimeout(() => api.play(), 60);
+    }
+    pendingRestore = null;
     buildTimeline();
     updStageLayout();
     draw(true);
@@ -678,9 +691,14 @@ export function renderPlayer(view, song, onMeta = null) {
       api.changeTrackMute([score.tracks[i]], muted.has(i));
     }
   });
+  let pendingRestore = null;
   function setViewTrack(i) {
     viewTrack = i;
     buildMixer();
+    // перерисовка табов пересобирает MIDI и сбрасывает позицию — запоминаем и восстанавливаем
+    if (bars.length) {
+      pendingRestore = { tick: curTick(), play: pos.playing, until: performance.now() + 4000 };
+    }
     api.renderTracks([score.tracks[i]]);
     timeline = trackTimeline(i);
     if (chordsByTrack.length) { pickChords(); renderChordStrip(); }
@@ -757,6 +775,13 @@ export function renderPlayer(view, song, onMeta = null) {
     const el = $('whoNow');
     el.hidden = false;
     const mineNow = now.filter((p) => p.member === me);
+    // моя партия перешла на другую дорожку (например, с перебора на соло) — переключаем гриф и табы
+    if (mineNow.length && !mineNow.some((p) => p.track === viewTrack) && score.tracks[mineNow[0].track]) {
+      lastWhoBar = -1;
+      setViewTrack(mineNow[0].track);
+      toast(`Переход: ${score.tracks[mineNow[0].track].name.split('|').pop().trim()}`);
+      return;
+    }
     let status = '';
     if (me) {
       if (mineNow.length) {
@@ -790,7 +815,8 @@ export function renderPlayer(view, song, onMeta = null) {
     if (m) st.profile.role = m.role;
     save();
     lastWhoBar = -1;
-    const t = myParts()[0]?.track;
+    const curBar = curBarAhead();
+    const t = (myParts().find((p) => curBar >= p.from && curBar <= p.to) || myParts()[0])?.track;
     if (t != null && score.tracks[t]) setViewTrack(t);
     else { setRoleChips(); toast(`У ${memberName(me)} нет партии в этой песне`); }
     renderSections();

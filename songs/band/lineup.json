@@ -1,21 +1,153 @@
 {
   "members": [
-    { "id": "pavel", "name": "Павел", "role": "lead", "instrument": "Гитара (овердрайв)" },
-    { "id": "nikita", "name": "Никита", "role": "rhythm", "instrument": "Гитара" },
-    { "id": "vitalya", "name": "Виталя", "role": "bass", "instrument": "Бас-гитара" },
-    { "id": "sergey", "name": "Сергей", "role": "drums", "instrument": "Барабаны" }
+    {
+      "id": "pavel",
+      "name": "Павел",
+      "role": "lead",
+      "instrument": "Гитара / бас"
+    },
+    {
+      "id": "nikita",
+      "name": "Никита",
+      "role": "rhythm",
+      "instrument": "Ритм-гитара"
+    },
+    {
+      "id": "vitalya",
+      "name": "Виталя",
+      "role": "bass",
+      "instrument": "Бас / гитара"
+    },
+    {
+      "id": "sergey",
+      "name": "Сергей",
+      "role": "drums",
+      "instrument": "Барабаны"
+    }
   ],
   "songs": {
     "zombie-songsterr": [
-      { "member": "nikita", "track": 3, "from": 1, "to": 4, "note": "чистое вступление" },
-      { "member": "nikita", "track": 3, "from": 5, "to": 108, "note": "ритм" },
-      { "member": "pavel", "track": 2, "from": 5, "to": 76, "note": "овердрайв" },
-      { "member": "pavel", "track": 2, "from": 77, "to": 80, "note": "проигрыш" },
-      { "member": "pavel", "track": 2, "from": 81, "to": 88, "note": "брейкдаун" },
-      { "member": "pavel", "track": 2, "from": 89, "to": 100, "note": "соло" },
-      { "member": "pavel", "track": 2, "from": 101, "to": 108, "note": "концовка" },
-      { "member": "vitalya", "track": 4, "from": 1, "to": 108, "note": "бас" },
-      { "member": "sergey", "track": 5, "from": 1, "to": 108, "note": "барабаны" }
+      {
+        "member": "nikita",
+        "track": 3,
+        "from": 1,
+        "to": 4,
+        "note": "чистое вступление"
+      },
+      {
+        "member": "nikita",
+        "track": 3,
+        "from": 5,
+        "to": 108,
+        "note": "ритм"
+      },
+      {
+        "member": "pavel",
+        "track": 2,
+        "from": 5,
+        "to": 76,
+        "note": "овердрайв"
+      },
+      {
+        "member": "pavel",
+        "track": 2,
+        "from": 77,
+        "to": 80,
+        "note": "проигрыш"
+      },
+      {
+        "member": "pavel",
+        "track": 2,
+        "from": 81,
+        "to": 88,
+        "note": "брейкдаун"
+      },
+      {
+        "member": "pavel",
+        "track": 2,
+        "from": 89,
+        "to": 100,
+        "note": "соло"
+      },
+      {
+        "member": "pavel",
+        "track": 2,
+        "from": 101,
+        "to": 108,
+        "note": "концовка"
+      },
+      {
+        "member": "vitalya",
+        "track": 4,
+        "from": 1,
+        "to": 108,
+        "note": "бас"
+      },
+      {
+        "member": "sergey",
+        "track": 5,
+        "from": 1,
+        "to": 108,
+        "note": "барабаны"
+      }
+    ],
+    "spokoynaya-noch-songsterr": [
+      {
+        "member": "nikita",
+        "track": 1,
+        "from": 1,
+        "to": 165,
+        "note": "аккорды фоном"
+      },
+      {
+        "member": "pavel",
+        "track": 4,
+        "from": 1,
+        "to": 165,
+        "note": "бас"
+      },
+      {
+        "member": "sergey",
+        "track": 7,
+        "from": 1,
+        "to": 165,
+        "note": "барабаны"
+      },
+      {
+        "member": "vitalya",
+        "track": 2,
+        "from": 1,
+        "to": 20,
+        "note": "интро (Каспарян)"
+      },
+      {
+        "member": "vitalya",
+        "track": 2,
+        "from": 21,
+        "to": 88,
+        "note": "партия Каспаряна"
+      },
+      {
+        "member": "vitalya",
+        "track": 3,
+        "from": 89,
+        "to": 96,
+        "note": "проигрыш, овердрайв"
+      },
+      {
+        "member": "vitalya",
+        "track": 3,
+        "from": 97,
+        "to": 128,
+        "note": "овердрайв"
+      },
+      {
+        "member": "vitalya",
+        "track": 3,
+        "from": 129,
+        "to": 165,
+        "note": "соло"
+      }
     ]
   }
 }
