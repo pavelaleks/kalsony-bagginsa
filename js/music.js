@@ -149,6 +149,12 @@ export function fretboardSVG({ tuning = TUNINGS.guitar.strings, frets = 15, mark
     const cx = noteX(m.f);
     const r = m.r || 11;
     const op = m.opacity ?? 1;
+    if (m.f === 0 && !m.ring) {
+      // открытая струна — пустое кольцо над порожком (не зажимать), подпись цветом кольца
+      o += `<circle cx="${cx}" cy="${sy(m.s)}" r="${r}" fill="#14110f" stroke="${m.color || '#ffb547'}" stroke-width="3" opacity="${op}" pointer-events="none"/>`;
+      if (m.label != null && m.label !== '') o += `<text x="${cx}" y="${sy(m.s) + 4}" fill="${m.color || '#ffb547'}" font-size="${String(m.label).length > 2 ? 9 : 11}" font-weight="800" text-anchor="middle" font-family="sans-serif" opacity="${op}" pointer-events="none">${m.label}</text>`;
+      continue;
+    }
     if (m.ring) {
       o += `<circle cx="${cx}" cy="${sy(m.s)}" r="${r}" fill="none" stroke="${m.color || '#ffb547'}" stroke-width="2.5" stroke-dasharray="${m.dash ? '4 3' : ''}" opacity="${op}" pointer-events="none"/>`;
     } else {
@@ -342,6 +348,13 @@ export function fretboardVerticalSVG({ tuning = TUNINGS.guitar.strings, frets = 
   for (const m of marks) {
     if (m.f > frets || m.mute || (m.f !== 0 && m.f < startFret)) continue;
     const cx = sx(m.s), cy = noteY(m.f), r = m.r || 13, op = m.opacity ?? 1;
+    if (m.f === 0 && !m.ring) {
+      // открытая струна — пустое кольцо над порожком
+      if (m.glow) o += `<circle cx="${cx}" cy="${cy}" r="${r + 7}" fill="${m.color}" opacity="0.18"/>`;
+      o += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#14110f" stroke="${m.color}" stroke-width="3" opacity="${op}"/>`;
+      if (m.label) o += `<text x="${cx}" y="${cy + 4}" fill="${m.color}" font-size="${String(m.label).length > 2 ? 10 : 12}" font-weight="800" text-anchor="middle" font-family="sans-serif" opacity="${op}">${m.label}</text>`;
+      continue;
+    }
     if (m.ring) o += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${m.color}" stroke-width="2.5" stroke-dasharray="${m.dash ? '4 3' : ''}" opacity="${op}"/>`;
     else {
       if (m.glow) o += `<circle cx="${cx}" cy="${cy}" r="${r + 9}" fill="${m.color}" opacity="0.22"/>`;
