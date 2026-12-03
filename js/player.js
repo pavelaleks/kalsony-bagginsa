@@ -1,5 +1,6 @@
 // Плеер песни: табы (alphaTab), разложение по партиям, живой гриф, бегущая лента, тренажёр скорости.
 import { decryptFile } from './bandlock.js';
+import { voicings } from './theory.js';
 import { recs, ROLES, songState, getState, save, addMinutes, toast, esc, READINESS, roleName } from './store.js';
 import { fretboardSVG, fretboardVerticalSVG, chordDiagramSVG, pianoSVG, findChord, detectChord, noteName, DRUM_PADS, drumPadFor } from './music.js';
 
@@ -484,8 +485,13 @@ export function renderPlayer(view, song, onMeta = null) {
   // Форма аккорда для показа: по нотам таба, иначе из библиотеки. Заготовки Songsterr (showDiagram=false) не используем.
   function chordShape(ev) {
     if (!ev) return null;
-    if (ev.shape) return { name: ev.name, frets: ev.shape };
-    return findChord(ev.name) || findChord(ev.name.split('/')[0]);
+    // полная форма из таба (если в нём звучит настоящий аккорд хотя бы на 4 струнах)
+    if (ev.shape && ev.shape.filter((f) => f >= 0).length >= 4) return { name: ev.name, frets: ev.shape };
+    // иначе стандартная аппликатура: библиотека → генератор аппликатур
+    const lib = findChord(ev.name) || (ev.name.includes('/') ? null : findChord(ev.name.split('/')[0]));
+    if (lib) return lib;
+    try { const v = voicings(ev.name)[0]; if (v) return v; } catch {}
+    return ev.shape ? { name: ev.name, frets: ev.shape } : null;
   }
 
   // ---------- отрисовка «сцены» ----------
@@ -1022,7 +1028,20 @@ export function renderPlayer(view, song, onMeta = null) {
   });
 
   // ---------- транспорт ----------
-  $('btnPlay').addEventListener('click', () => api.playPause());
+  // Звук включаем прямо в нажатии ▶: браузеры (особенно iPhone) дают запустить звук только из жеста пользователя
+  function playPauseWithSound() {
+    try { api.player?.output?.activate?.(); } catch {}
+    const wasPlaying = pos.playing;
+    api.playPause();
+    if (!wasPlaying) {
+      const t0 = pos.tick;
+      setTimeout(() => {
+        // через 1,5 с позиция не сдвинулась — значит, звук не запустился
+        if (!destroyed && pos.playing && Math.abs(pos.tick - t0) < 10) toast('Нет звука? Нажмите ▶ ещё раз. На iPhone проверьте переключатель «Без звука» сбоку.');
+      }, 1500);
+    }
+  }
+  $('btnPlay').addEventListener('click', playPauseWithSound);
   // Руки заняты инструментом: на телефоне тап по любому свободному месту сцены — играть / пауза.
   // Это прямой жест пользователя, поэтому звук стартует и на iOS.
   $('stage').addEventListener('click', (e) => {
@@ -1033,7 +1052,7 @@ export function renderPlayer(view, song, onMeta = null) {
     stage.classList.remove('tapfx');
     void stage.offsetWidth; // перезапуск анимации
     stage.classList.add('tapfx');
-    api.playPause();
+    playPauseWithSound();
   });
   $('btnBack').addEventListener('click', () => { api.stop(); pos.tick = 0; draw(true); });
   const setSpeed = (pct) => {
@@ -1365,7 +1384,7 @@ export function renderPlayer(view, song, onMeta = null) {
   // горячие клавиши
   function onKey(e) {
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
-    if (e.code === 'Space') { e.preventDefault(); api.playPause(); }
+    if (e.code === 'Space') { e.preventDefault(); playPauseWithSound(); }
     if (e.key === 'ArrowUp') setSpeed(+$('speed').value + 5);
     if (e.key === 'ArrowDown') setSpeed(+$('speed').value - 5);
     if (e.key === 'l' || e.key === 'д') $('btnLoop').click();

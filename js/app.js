@@ -5,7 +5,7 @@ import { renderDrums } from './drums.js';
 import { renderProgress } from './progress.js';
 import { renderTuner } from './tuner.js';
 import { bandReadiness } from './sync.js';
-import { unlock, isUnlocked, rememberInvite, pendingInvite } from './bandlock.js';
+import { unlock, isUnlocked, rememberInvite, pendingInvite, lastError } from './bandlock.js';
 
 const view = document.getElementById('view');
 let cleanup = null;
@@ -46,9 +46,11 @@ async function renderSongs(alive = () => true) {
     </div>
 
     ${locked ? `<div class="card grid lock-card" style="margin-bottom:18px">
-      <h2>🔒 Табы группы закрыты паролем</h2>
-      <p class="muted">Здесь настоящие табы из Songsterr. Откройте ссылку-приглашение из чата группы — или скопируйте её и вставьте сюда. Один раз на устройстве.</p>
-      <form class="row" id="unlockForm"><input type="text" id="bandPass" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Ссылка-приглашение или ключ" autocomplete="off" value="${esc(pendingInvite())}" style="flex:1;min-width:200px"/><button class="btn primary">Открыть</button></form>
+      <h2>🔒 Откройте табы группы</h2>
+      <p class="muted">Скопируйте ссылку-приглашение из закрепа в чате группы и нажмите кнопку — один раз на этом устройстве.</p>
+      <button class="btn primary paste-btn" id="pasteInvite">📋 Вставить ссылку и открыть</button>
+      <form class="row" id="unlockForm"><input type="text" id="bandPass" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="…или вставьте ссылку сюда" autocomplete="off" value="${esc(pendingInvite())}" style="flex:1;min-width:200px"/><button class="btn">Открыть</button></form>
+      <p class="small" id="unlockMsg" style="color:var(--bad)"></p>
     </div>` : ''}
     ${last ? `<a class="card continue-card" href="#/song/${encodeURIComponent(last.id)}/resume">
       <span class="continue-play">▶</span>
@@ -97,10 +99,24 @@ async function renderSongs(alive = () => true) {
       ${songs.map((s) => songCard(s)).join('') || '<div class="empty">Пока пусто — добавьте первую песню</div>'}
     </div>
   `;
-  view.querySelector('#unlockForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const ok = await unlock(view.querySelector('#bandPass').value);
-    if (ok) { toast('Табы группы открыты 🎸'); precacheBand(); renderSongs(); } else toast('Неверный ключ');
+  const tryUnlock = async (text) => {
+    const msg = view.querySelector('#unlockMsg');
+    msg.style.color = 'var(--muted)';
+    msg.textContent = 'Проверяю…';
+    const ok = await unlock(text);
+    if (ok) { toast('Табы группы открыты 🎸'); precacheBand(); renderSongs(); return; }
+    msg.style.color = 'var(--bad)';
+    msg.textContent = lastError === 'offline' ? 'Нет интернета. Подключитесь и попробуйте ещё раз.'
+      : lastError === 'nodata' ? 'Сайт не ответил. Попробуйте ещё раз через минуту.'
+      : 'Ссылка не подошла. Скопируйте её целиком из закрепа в чате группы.';
+  };
+  view.querySelector('#unlockForm')?.addEventListener('submit', (e) => { e.preventDefault(); tryUnlock(view.querySelector('#bandPass').value); });
+  view.querySelector('#pasteInvite')?.addEventListener('click', async () => {
+    let text = '';
+    try { text = await navigator.clipboard.readText(); } catch {}
+    if (!text) { view.querySelector('#bandPass').focus(); view.querySelector('#unlockMsg').textContent = 'Телефон не дал прочитать буфер — вставьте ссылку в поле ниже вручную (долгое нажатие → «Вставить»).'; return; }
+    view.querySelector('#bandPass').value = text;
+    tryUnlock(text);
   });
   const zone = view.querySelector('#importZone');
   view.querySelector('#btnImport').onclick = () => { zone.hidden = false; zone.scrollIntoView({ behavior: 'smooth' }); };
@@ -211,7 +227,7 @@ async function route() {
     const invite = decodeURIComponent(arg || '');
     rememberInvite(invite); // запомним, даже если сейчас нет сети — проверим, как появится
     const ok = await unlock(invite).catch(() => false);
-    toast(ok ? 'Добро пожаловать! Табы группы открыты 🎸' : navigator.onLine ? 'Ссылка-приглашение не подошла — попросите новую' : 'Нет интернета — табы откроются, когда появится сеть');
+    toast(ok ? 'Добро пожаловать! Табы группы открыты 🎸' : lastError === 'offline' || !navigator.onLine ? 'Нет интернета — табы откроются, когда появится сеть' : 'Ссылка-приглашение не подошла — скопируйте её целиком из закрепа');
     if (ok) precacheBand();
     return route();
   }
