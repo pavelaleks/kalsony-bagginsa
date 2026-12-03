@@ -885,10 +885,10 @@ body.score-full-on { overflow: hidden; }
 /* палочка / стрелка ноги — только в момент удара */
 .kp-stick { display: none; pointer-events: none; }
 .kp.on .kp-stick { display: inline; }
-.kp-stick line { stroke: #fff; stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 0 2px #000) drop-shadow(0 1px 3px #000); }
-.kp-stick circle { fill: #fff; stroke: #000; stroke-width: 1.5; }
+.kp-stick polygon { fill: #f3e2c0; stroke: #000; stroke-width: 1.2; stroke-linejoin: round; filter: drop-shadow(0 1px 3px #000); }
+.kp-stick circle { fill: #f3e2c0; stroke: #000; stroke-width: 1.2; }
 .kp-foot path { fill: #fff; stroke: #000; stroke-width: 1.5; }
-.kp.on .kp-stick:not(.kp-foot) { transform-box: fill-box; transform-origin: 100% 0%; animation: kp-strike 0.07s ease-out; }
+.kp.on .kp-stick:not(.kp-foot) { animation: kp-strike 0.07s ease-out; }
 .kp.on .kp-foot { transform-box: fill-box; transform-origin: 50% 100%; animation: kp-press 0.07s ease-out; }
-@keyframes kp-strike { from { transform: rotate(-28deg); } to { transform: rotate(0); } }
+@keyframes kp-strike { from { transform: translate(var(--bx), var(--by)); } to { transform: translate(0, 0); } }
 @keyframes kp-press { from { transform: translateY(-8px); } to { transform: translateY(0); } }

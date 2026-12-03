@@ -385,8 +385,20 @@ export function micErrorText(err) {
 // ---------- Нарисованная барабанная установка (вид с места барабанщика) ----------
 // Части: data-p = id пэда (crash, ride, hh, tom1, tom2, floor, snare, kick) + hhp — педаль хай-хэта.
 export const KIT_NAMES = { kick: 'Бочка', snare: 'Малый', hh: 'Хай-хэт', hhp: 'Педаль хэта', crash: 'Крэш', ride: 'Райд', tom1: 'Том 1', tom2: 'Том 2', floor: 'Напольный' };
-// палочка, бьющая в точку (x, y): видна только в момент удара
-const kitStick = (x, y) => `<g class="kp-stick"><line x1="${x + 40}" y1="${y - 46}" x2="${x + 3}" y2="${y - 4}"/><circle cx="${x + 3}" cy="${y - 4}" r="5"/></g>`;
+// палочка в руке барабанщика (он сидит внизу, за установкой): от кисти к точке удара, конусом.
+// Левая рука — малый барабан, правая — хай-хэт (накрест), тарелки и томы.
+const HANDS = { L: [150, 340], R: [275, 340] };
+const kitStick = (x, y, hand = 'R') => {
+  const [hx, hy] = HANDS[hand];
+  const len = Math.hypot(x - hx, y - hy) || 1;
+  const dx = (x - hx) / len, dy = (y - hy) / len; // направление от руки к цели
+  const L = 82, bx = x - dx * L, by = y - dy * L; // конец палочки в руке
+  const nx = -dy, ny = dx; // поперёк палочки
+  const pt = (px, py, w) => `${(px + nx * w).toFixed(1)},${(py + ny * w).toFixed(1)} ${(px - nx * w).toFixed(1)},${(py - ny * w).toFixed(1)}`;
+  const [b1, b2] = pt(bx, by, 4.5).split(' '), [t1, t2] = pt(x, y, 2).split(' ');
+  return `<g class="kp-stick" style="--bx:${(-dx * 14).toFixed(1)}px;--by:${(-dy * 14).toFixed(1)}px">
+    <polygon points="${b1} ${t1} ${t2} ${b2}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5"/></g>`;
+};
 // стрелка «нажми ногой» над педалью
 const kitFoot = (x, y) => `<g class="kp-stick kp-foot"><path d="M${x - 9},${y - 22} L${x + 9},${y - 22} L${x},${y - 6} Z"/></g>`;
 export function drumKitSVG() {
@@ -396,7 +408,7 @@ export function drumKitSVG() {
       <path class="kp-shell" d="M${cx - rx},${cy} L${cx - rx},${cy + h} A${rx},${ry} 0 0 0 ${cx + rx},${cy + h} L${cx + rx},${cy} Z"/>
       <ellipse class="kp-head" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>
       <text x="${cx}" y="${ly}">${label}</text>
-      ${p === 'kick' ? '' : kitStick(cx, cy)}
+      ${p === 'kick' ? '' : kitStick(cx, cy, p === 'snare' ? 'L' : 'R')}
     </g>`;
   const cym = (p, cx, cy, rx, tilt, label, stand, ly = cy - 16) => `
     <g class="kp kp-cym" data-p="${p}">
