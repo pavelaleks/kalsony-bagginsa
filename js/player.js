@@ -139,6 +139,15 @@ export function renderPlayer(view, song, onMeta = null) {
         </label>
       </div>
       <div class="card grid">
+        <h3>Ноты на бумаге и файлы</h3>
+        <div class="row">
+          <button class="btn" id="pdfPart">🖨 PDF этой партии</button>
+          <button class="btn" id="pdfAll">🖨 PDF всех партий</button>
+          <button class="btn" id="midiDl">🎹 MIDI</button>
+        </div>
+        <p class="muted small">Откроется лист с нотами — нажмите «Сохранить PDF» и выберите «Сохранить как PDF». На iPhone: «Поделиться» → «Напечатать» → в превью «Поделиться» → «Сохранить в Файлы». MIDI открывается в GarageBand, Cubase и т.п. — можно сделать свою минусовку.</p>
+      </div>
+      <div class="card grid">
         <h3>Моя готовность</h3>
         <div class="row">
           <select id="readiness">${READINESS.map((r, i) => `<option value="${i}">${r}</option>`).join('')}</select>
@@ -1154,6 +1163,54 @@ export function renderPlayer(view, song, onMeta = null) {
   }
   updSongsterr();
 
+  // ---------- PDF и MIDI ----------
+  // Печать / PDF без всплывающих окон: белый лист с нотами поверх приложения + системная печать
+  let printApi = null;
+  function printTracks(indexes) {
+    if (!score) return;
+    closePrint();
+    const ov = document.createElement('div');
+    ov.className = 'print-overlay';
+    ov.innerHTML = `
+      <div class="print-bar">
+        <b>${esc(song.title)}</b><span class="spacer"></span>
+        <button class="btn primary" data-act="print" disabled>🖨 Сохранить PDF</button>
+        <button class="btn" data-act="close">✕ Закрыть</button>
+      </div>
+      <div class="print-status">Готовлю ноты для печати…</div>
+      <div class="print-sheet"></div>`;
+    document.body.appendChild(ov);
+    document.body.classList.add('printing');
+    printApi = new alphaTab.AlphaTabApi(ov.querySelector('.print-sheet'), {
+      core: { fontDirectory: 'vendor/alphatab/font/', useWorkers: true, enableLazyLoading: false },
+      display: { scale: 0.8, layoutMode: 'page', stretchForce: 0.8 },
+      player: { playerMode: 'Disabled' },
+    });
+    printApi.renderFinished.on(() => {
+      ov.querySelector('.print-status').textContent = 'Готово. Нажмите «Сохранить PDF» и выберите «Сохранить как PDF».';
+      ov.querySelector('[data-act="print"]').disabled = false;
+    });
+    printApi.error.on((err) => (ov.querySelector('.print-status').textContent = 'Не получилось подготовить ноты: ' + (err?.message || err)));
+    printApi.renderScore(score, indexes);
+    ov.addEventListener('click', (e) => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'print') window.print();
+      if (act === 'close') closePrint();
+    });
+  }
+  function closePrint() {
+    try { printApi?.destroy(); } catch {}
+    printApi = null;
+    document.querySelector('.print-overlay')?.remove();
+    document.body.classList.remove('printing');
+  }
+  $('pdfPart').addEventListener('click', () => printTracks([viewTrack]));
+  $('pdfAll').addEventListener('click', () => printTracks(score ? score.tracks.map((_, i) => i) : []));
+  $('midiDl').addEventListener('click', () => {
+    if (!score) return;
+    try { api.downloadMidi(); toast('MIDI-файл сохраняется'); } catch { toast('Не получилось сохранить MIDI'); }
+  });
+
   // ---------- запись себя поверх минуса ----------
   let latency = +(localStorage.getItem('kb-latency') || 0);
   $('latency').value = latency;
@@ -1257,6 +1314,7 @@ export function renderPlayer(view, song, onMeta = null) {
   let recUrls = [];
   async function renderRecs() {
     recUrls.forEach((u) => URL.revokeObjectURL(u));
+    closePrint();
     recUrls = [];
     let list = [];
     try { list = (await recs.all()).filter((r) => r.song === song.id).sort((a, b) => b.at - a.at); } catch {}

@@ -591,3 +591,21 @@ button, a, .chip, .stage, select { touch-action: manipulation; }
 .tuner-scale span:last-child { transform: translateX(-100%); }
 .tuner-scale span { padding: 0 4px; }
 .boot { min-height: 60vh; display: grid; place-items: center; color: var(--muted); font-weight: 700; font-size: 18px; }
+
+/* ---------- Печать / PDF ---------- */
+.print-overlay { position: fixed; inset: 0; z-index: 200; background: #fff; color: #111; overflow: auto; }
+.print-bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; align-items: center; padding: 10px 14px; background: #f3efe8; border-bottom: 1px solid #ddd; }
+.print-bar b { color: #111; }
+.print-bar .btn { color: #111; background: #fff; border-color: #ccc; }
+.print-bar .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.print-status { padding: 8px 14px; color: #555; font-size: 14px; }
+.print-sheet { padding: 0 10px 40px; }
+body.printing { overflow: hidden; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body.printing > *:not(.print-overlay) { display: none !important; }
+  body.printing { background: #fff; overflow: visible; }
+  .print-overlay { position: static; overflow: visible; }
+  .print-bar, .print-status { display: none !important; }
+  .at-cursors, .at-cursor-bar, .at-cursor-beat, .at-selection { display: none !important; }
+}
