@@ -35,7 +35,7 @@ async function renderSongs(alive = () => true) {
     <div class="page-head">
       <div><h1>Песни группы</h1><p class="muted">Настоящие табы с Songsterr: каждая партия отдельно, с аккордами и грифом.</p></div>
       <div class="row">
-        ${isLeader() ? '<button class="btn primary" id="btnImport">＋ Добавить песню</button>' : ''}
+        ${isLeader() ? '<a class="btn" href="#/leader" title="Кабинет руководителя">👑</a><button class="btn primary" id="btnImport">＋ Добавить песню</button>' : ''}
       </div>
     </div>
 

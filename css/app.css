@@ -829,3 +829,11 @@ body.score-full-on { overflow: hidden; }
 .lu-row:last-of-type { border-bottom: 0; }
 .lu-row select { width: 100%; }
 @media (min-width: 821px) { .lu-overlay { place-items: center; } }
+
+/* ---------- Кабинет руководителя ---------- */
+.ld-song { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ld-song:last-child { border-bottom: 0; }
+.ld-info b { display: block; }
+.ld-info small { display: block; font-size: 12px; }
+.leader-help h3 { margin-top: 6px; }
+.leader-help ul.add-steps { list-style: disc; }

@@ -1,6 +1,6 @@
 // Режим руководителя: добавление песен для всей группы прямо с телефона и распределение партий.
 // Песня шифруется ключом группы и выкладывается в репозиторий через GitHub API (ключ доступа — только на телефоне руководителя).
-import { esc, toast, setLineupCache, loadLineup } from './store.js';
+import { esc, toast, setLineupCache, loadLineup, loadCatalog } from './store.js';
 import { encryptForBand } from './bandlock.js';
 
 const REPO = 'pavelaleks/kalsony-bagginsa';
@@ -79,6 +79,27 @@ export async function uploadSongForBand(file, onStep = () => {}) {
   list.unshift(entry);
   await putFile('songs/band/index.json', utf8B64(JSON.stringify(list, null, 2) + '\n'), `Список песен: + ${title}`, fresh.sha);
   return { entry, bytes };
+}
+
+// Убрать песню из общего списка (файл табов удаляется, состав по ней тоже)
+export async function removeSongFromBand(id) {
+  const idx = await getJson('songs/band/index.json');
+  const entry = idx.data.find((x) => x.id === id);
+  if (!entry) throw new Error('Песни уже нет в общем списке');
+  await putFile('songs/band/index.json', utf8B64(JSON.stringify(idx.data.filter((x) => x.id !== id), null, 2) + '\n'), `Список песен: − ${entry.title}`, idx.sha);
+  try {
+    const f = await gh(`contents/${entry.file}?ref=${BRANCH}`);
+    await gh(`contents/${entry.file}`, { method: 'DELETE', body: JSON.stringify({ message: `Удалена песня: ${entry.title}`, sha: f.sha, branch: BRANCH }) });
+  } catch {}
+  try {
+    const lu = await getJson('songs/band/lineup.json');
+    if (lu.data.songs?.[id]) {
+      delete lu.data.songs[id];
+      await putFile('songs/band/lineup.json', utf8B64(JSON.stringify(lu.data, null, 2) + '\n'), `Состав: − ${entry.title}`, lu.sha);
+      setLineupCache(lu.data);
+    }
+  } catch {}
+  return entry;
 }
 
 // Сохранить распределение партий песни в общий состав (songs/band/lineup.json)
@@ -180,8 +201,7 @@ export function renderLeader(view) {
   view.innerHTML = `
     <div class="page-head learn-head"><a class="btn ghost small back" href="#/songs">←</a><div><h1>Режим руководителя</h1></div></div>
     <div class="card grid">
-      ${on ? `<p>✅ Режим руководителя включён на этом устройстве. На странице «Песни» есть кнопка «＋ Добавить песню», в песнях — «👥 Кто что играет».</p>
-        <button class="btn" id="ldOff">Выключить на этом устройстве</button>` : `
+      ${on ? `<p>✅ Режим руководителя включён на этом устройстве. Эта страница видна только вам.</p>` : `
       <p>Один раз создайте на GitHub ключ доступа к репозиторию приложения:</p>
       <ol class="add-steps">
         <li>Откройте <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Fine-grained token</a> (войдите в свой аккаунт GitHub).</li>
@@ -194,8 +214,48 @@ export function renderLeader(view) {
       <button class="btn primary" id="ldSave" style="min-height:48px">Проверить и включить</button>
       <p class="muted small">Ключ хранится только на этом телефоне. Он даёт доступ только к этому репозиторию.</p>`}
       <p class="small" id="ldMsg"></p>
-    </div>`;
-  view.querySelector('#ldOff')?.addEventListener('click', () => { localStorage.removeItem(TOKEN_KEY); toast('Режим руководителя выключен'); renderLeader(view); });
+    </div>
+    ${on ? `
+    <div class="card grid">
+      <h2>Песни группы</h2>
+      <div id="ldSongs" class="grid" style="gap:8px"><p class="muted small">Загружаю…</p></div>
+      <a class="btn primary" href="#/songs" style="min-height:48px">＋ Добавить песню</a>
+    </div>
+    <div class="card grid leader-help">
+      <h2>Как пользоваться</h2>
+      <h3>Добавить песню</h3>
+      <ol class="add-steps">
+        <li>На Songsterr откройте песню → «⋯» (внизу справа) → «Скачать таб» → <b>Guitar Pro</b>. Файл сохранится в «Загрузки» / «Файлы».</li>
+        <li>В приложении: «Песни» → <b>«＋ Добавить песню»</b> → выберите файл.</li>
+        <li>Песня шифруется ключом группы и выкладывается. У вас она открывается сразу, у остальных появится через <b>1–2 минуты</b> (им достаточно открыть приложение заново).</li>
+        <li>Сразу откроется окно <b>«Кто что играет»</b> — выберите дорожку каждому и нажмите «Сохранить для всей группы».</li>
+      </ol>
+      <h3>Кто что играет</h3>
+      <ul class="add-steps">
+        <li>Для каждого участника выберите дорожку из таба (подписи вида «Соло-гитара · Tony Iommi»). «— не играет» — если человек в песне не участвует.</li>
+        <li>Если по ходу песни человек переходит на другую дорожку (как Виталя в «Спокойной ночи» на соло с 89-го такта) — раскройте «+ переход на другую дорожку» и укажите такт.</li>
+        <li>Такты, где партия молчит, считаются сами — поэтому у каждого будет «выход через N тактов» и «Без меня».</li>
+        <li>Поменять распределение — кнопка <b>👥</b> в шапке песни или «👥 Партии» в списке выше.</li>
+      </ul>
+      <h3>Убрать песню</h3>
+      <p class="muted">«🗑 Убрать» в списке выше удаляет песню и её распределение у всех. Вернуть — просто загрузите файл снова.</p>
+      <h3>Если что-то не так</h3>
+      <ul class="add-steps">
+        <li><b>«Ключ GitHub недействителен или истёк»</b> — создайте новый ключ (как в первый раз) и вставьте его здесь, выключив и снова включив режим.</li>
+        <li><b>«Нет ключа группы на этом устройстве»</b> — откройте на этом телефоне ссылку-приглашение из чата.</li>
+        <li><b>Песня не появилась у остальных</b> — подождите 2 минуты и попросите полностью закрыть и открыть приложение.</li>
+        <li><b>Файл «не похож на Guitar Pro»</b> — на Songsterr выбирайте именно формат Guitar Pro (не MIDI/MP3).</li>
+        <li>Не публикуйте ключ GitHub и ссылку на эту страницу. Если ключ утёк — удалите его на GitHub (Settings → Personal access tokens) и создайте новый.</li>
+      </ul>
+    </div>
+    <div class="card grid">
+      <button class="btn" id="ldOff">Выключить режим руководителя на этом устройстве</button>
+    </div>` : ''}`;
+  if (on) renderSongsList(view);
+  view.querySelector('#ldOff')?.addEventListener('click', () => {
+    if (!confirm('Выключить режим руководителя на этом устройстве? Ключ GitHub будет забыт.')) return;
+    localStorage.removeItem(TOKEN_KEY); toast('Режим руководителя выключен'); renderLeader(view);
+  });
   view.querySelector('#ldSave')?.addEventListener('click', async () => {
     const t = view.querySelector('#ldToken').value.trim();
     const msg = view.querySelector('#ldMsg');
@@ -213,4 +273,32 @@ export function renderLeader(view) {
       msg.textContent = err.message;
     }
   });
+}
+
+async function renderSongsList(view) {
+  const el = view.querySelector('#ldSongs');
+  if (!el) return;
+  const songs = (await loadCatalog()).filter((x) => x.encrypted || x.source === 'Songsterr');
+  const lineup = await loadLineup();
+  el.innerHTML = songs.length ? songs.map((x) => `
+    <div class="ld-song" data-id="${esc(x.id)}">
+      <div class="ld-info"><b>${esc(x.title)}</b><small class="muted">${esc(x.artist || '')}${x.category === 'riff' ? ' · рифф' : ''}${lineup.songs?.[x.id] ? ' · партии распределены' : x.category === 'riff' ? '' : ' · <span style="color:var(--accent)">партии не распределены</span>'}</small></div>
+      <a class="btn small" href="#/song/${encodeURIComponent(x.id)}/lineup">👥 Партии</a>
+      <button class="btn small ghost" data-del="${esc(x.id)}">🗑</button>
+    </div>`).join('') : '<p class="muted">Пока нет песен</p>';
+  el.onclick = async (e) => {
+    const b = e.target.closest('[data-del]');
+    if (!b) return;
+    const title = b.closest('.ld-song').querySelector('b').textContent;
+    if (!confirm(`Убрать «${title}» у всей группы?`)) return;
+    b.disabled = true;
+    try {
+      await removeSongFromBand(b.dataset.del);
+      toast(`«${title}» убрана — у группы исчезнет через 1–2 минуты`);
+      b.closest('.ld-song').remove();
+    } catch (err) {
+      toast(err.message);
+      b.disabled = false;
+    }
+  };
 }
