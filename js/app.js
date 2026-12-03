@@ -281,7 +281,9 @@ async function precacheBand() {
     const list = await (await fetch('songs/band/index.json', { cache: 'no-cache' })).json();
     const urls = ['songs/band/index.json', 'songs/band/meta.json', 'songs/band/lineup.json', 'vendor/alphatab/soundfont/sonivox.sf2', ...list.map((x) => x.file)];
     const c = await caches.open('kb-songs');
+    // табы (.enc) не меняются без смены их списка — докачиваем только то, чего ещё нет
     await Promise.all(urls.map(async (u) => {
+      if (u.endsWith('.enc') || u.endsWith('.sf2')) { if (await caches.match(u)) return; }
       const r = await fetch(u, { cache: 'no-cache' });
       if (r.ok) await c.put(u, r);
     }));
