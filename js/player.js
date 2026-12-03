@@ -23,7 +23,7 @@ function guessRoles(score) {
     if (st.isPercussion) r = 'drums';
     else if (/vocal|voice|вокал|голос|пение/.test(n)) r = 'vocals';
     else if (/bass|бас/.test(n) || (p >= 32 && p <= 39)) r = 'bass';
-    else if (/key|piano|synth|organ|pad|string|клав|пиан|синт|орган|струнн/.test(n) || p <= 23 || (p >= 48 && p <= 55) || (p >= 80 && p <= 103)) r = 'keys';
+    else if (/key|piano|synth|organ|pad|клав|пиан|синт|орган/.test(n) || p <= 23 || (p >= 48 && p <= 55) || (p >= 80 && p <= 103)) r = 'keys';
     else if (/rhythm|ритм/.test(n)) r = 'rhythm';
     else if (/lead|solo|соло/.test(n)) r = 'lead';
     else if (p >= 52 && p <= 85 && !(p >= 80)) r = 'vocals'; // в Songsterr вокал часто записан «саксофоном»
@@ -171,8 +171,7 @@ export function renderPlayer(view, song, onMeta = null) {
   let viewTrack = 0; // какой трек показываем в табах и на грифе
   let timeline = []; // [{tick, dur, notes:[{s,f,midi,pad}], beat}]
   let chordEvents = []; // [{tick, name}]
-  let chordsByTrack = [];
-  let detectedChords = null;
+
   let bars = []; // [{start, end, num, den, index}]
   let sections = []; // [{name, start, end}]
   let mixMode = 'all';
@@ -193,6 +192,24 @@ export function renderPlayer(view, song, onMeta = null) {
     for (const b of st0.bars) for (const be of b.voices[0]?.beats || []) { if (be.notes.length) notes++; if (be.chordId != null) labels++; }
     return labels * 20 + notes;
   };
+  // Экран не гаснет, пока играет музыка (Wake Lock API; на старых телефонах просто ничего не делает)
+  let wake = null;
+  async function requestWake() {
+    try {
+      if ('wakeLock' in navigator && !wake && !document.hidden) {
+        wake = await navigator.wakeLock.request('screen');
+        wake.addEventListener('release', () => (wake = null));
+      }
+    } catch {}
+  }
+  function releaseWake() {
+    try { wake?.release(); } catch {}
+    wake = null;
+  }
+  function onVisibility() {
+    if (!document.hidden && pos.playing) requestWake(); // после возврата в приложение блокировку надо взять заново
+  }
+  document.addEventListener('visibilitychange', onVisibility);
   const roleTrackIdx = (role) => {
     const idx = roles.map((r, i) => (r === role ? i : -1)).filter((i) => i >= 0);
     if (idx.length <= 1) return idx[0] ?? -1;
@@ -232,6 +249,16 @@ export function renderPlayer(view, song, onMeta = null) {
     setRoleChips();
   });
   api.renderFinished.on(() => $('scoreLoading')?.remove());
+  api.error.on((err) => {
+    console.error(err);
+    const el = $('scoreLoading') || view.querySelector('.score-wrap');
+    if (!el) return;
+    if (!$('scoreLoading')) { const d = document.createElement('div'); d.id = 'scoreLoading'; d.className = 'score-loading'; el.prepend(d); }
+    $('scoreLoading').innerHTML = `Не получилось открыть ноты.<br><small>${esc(err?.message || String(err))}</small><br><small>Проверьте, что это файл Guitar Pro / MusicXML, или скачайте его заново.</small>`;
+    $('stage').querySelector('#chordNow').textContent = '⚠';
+    toast('Файл не открылся — подробности в окне нот');
+    try { setView('score'); } catch {}
+  });
   api.soundFontLoad?.on?.((e) => {
     const p = Math.round((e.loaded / Math.max(1, e.total)) * 100);
     $('btnPlay').title = `Загрузка звуков ${p}%`;
@@ -255,6 +282,7 @@ export function renderPlayer(view, song, onMeta = null) {
   });
   api.playerStateChanged.on((e) => {
     pos.playing = e.state === 1;
+    pos.playing ? requestWake() : releaseWake();
     onRecPlayerState(pos.playing);
     $('btnPlay').textContent = pos.playing ? '❚❚' : '▶';
     if (pos.playing) loopTick();
@@ -300,7 +328,7 @@ export function renderPlayer(view, song, onMeta = null) {
   function buildTimeline() {
     const cache = api.tickCache;
     if (!cache || !score) return;
-    bars = cache.masterBars.map((m, i) => ({ start: m.start, end: m.end, num: m.masterBar.timeSignatureNumerator, den: m.masterBar.timeSignatureDenominator, index: i, mb: m.masterBar }));
+    bars = cache.masterBars.map((m, i) => ({ start: m.start, end: m.end, num: m.masterBar.timeSignatureNumerator, den: m.masterBar.timeSignatureDenominator, index: i, scoreBar: m.masterBar.index + 1, mb: m.masterBar }));
     // секции
     sections = [];
     bars.forEach((b) => {
@@ -311,20 +339,7 @@ export function renderPlayer(view, song, onMeta = null) {
       for (let i = 0; i < bars.length; i += 8) sections.push({ name: `Такты ${i + 1}–${Math.min(bars.length, i + 8)}`, start: bars[i].start, end: null });
     }
     sections.forEach((s, i) => (s.end = i + 1 < sections.length ? sections[i + 1].start : bars[bars.length - 1].end));
-    // аккорды: подписи из табов (по каждой дорожке отдельно)
-    chordsByTrack = score.tracks.map((t) => {
-      const out = [];
-      if (t.staves[0].isPercussion) return out;
-      for (const m of cache.masterBars) {
-        const bar = t.staves[0].bars[m.masterBar.index];
-        bar?.voices[0]?.beats.forEach((b) => {
-          if (b.chordId != null && b.chord?.name) out.push({ tick: m.start + b.playbackStart, name: b.chord.name });
-        });
-      }
-      return out.sort((a, b) => a.tick - b.tick);
-    });
-    detectedChords = null;
-    pickChords();
+    buildChords(cache);
     // склеиваем повторы подряд для ленты аккордов
     timeline = trackTimeline(viewTrack);
     renderSections();
@@ -332,42 +347,78 @@ export function renderPlayer(view, song, onMeta = null) {
     renderBest();
   }
 
-  // Выбор дорожки, с которой берём аккорды: текущая (если подписана) → ритм-гитара → самая подписанная → распознавание
-  function pickChords() {
-    let src = null;
-    if ((chordsByTrack[viewTrack]?.length || 0) >= 8) src = chordsByTrack[viewTrack];
-    if (!src) {
-      const rIdx = roles.map((r, i) => (r === 'rhythm' && chordsByTrack[i]?.length ? i : -1)).filter((i) => i >= 0);
-      if (rIdx.length) src = chordsByTrack[rIdx.sort((a, b) => chordsByTrack[b].length - chordsByTrack[a].length)[0]];
+  // Аппликатура аккорда по реальным нотам удара (6-струнная гитара): тонкая→толстая, -1 = не звучит
+  function shapeOfBeat(beat, staff) {
+    const n = staff.tuning?.length;
+    if (n !== 6 || beat.notes.length < 3) return null;
+    const frets = [-1, -1, -1, -1, -1, -1];
+    for (const note of beat.notes) {
+      if (note.isTieDestination && !note.fret) continue;
+      frets[n - note.string] = note.fret;
     }
-    if (!src) {
-      const best = chordsByTrack.reduce((m, c, i) => (c.length > (chordsByTrack[m]?.length || 0) ? i : m), 0);
-      if (chordsByTrack[best]?.length) src = chordsByTrack[best];
-    }
-    if (!src) {
-      if (!detectedChords) {
-        detectedChords = [];
-        let best = null;
-        score.tracks.forEach((t, ti) => {
-          if (t.staves[0].isPercussion) return;
-          const tl = trackTimeline(ti);
-          const c = tl.filter((x) => x.notes.length >= 3).length;
-          if (!best || c > best.c) best = { c, tl };
+    return frets.filter((f) => f >= 0).length >= 3 ? frets : null;
+  }
+  // Аккорды песни: в каждом такте берём подписи самой «аккордовой» дорожки, где они есть
+  // (ритм → клавиши → прочее → соло). Если подписей нет совсем — распознаём по нотам.
+  function buildChords(cache) {
+    const prio = { rhythm: 0, keys: 1, bass: 3, vocals: 4, lead: 2 };
+    const order = score.tracks.map((t, i) => i).filter((i) => !score.tracks[i].staves[0].isPercussion)
+      .sort((a, b) => (prio[roles[a]] ?? 2) - (prio[roles[b]] ?? 2));
+    const ev = [];
+    for (const m of cache.masterBars) {
+      let found = null;
+      for (const ti of order) {
+        const staff = score.tracks[ti].staves[0];
+        const bar = staff.bars[m.masterBar.index];
+        const beats = bar?.voices[0]?.beats || [];
+        const labelled = beats.filter((b) => b.chordId != null && b.chord?.name);
+        if (!labelled.length) continue;
+        found = labelled.map((b) => {
+          // форма: сам удар или следующий аккордовый удар в такте этой же дорожки
+          let shape = shapeOfBeat(b, staff);
+          if (!shape) for (const nb of beats) if (nb.playbackStart >= b.playbackStart && (shape = shapeOfBeat(nb, staff))) break;
+          // если у этой дорожки формы нет, ищем на ритм-гитаре в этот момент
+          if (!shape) for (const tj of order) {
+            const st2 = score.tracks[tj].staves[0];
+            const b2 = st2.bars[m.masterBar.index]?.voices[0]?.beats.find((x) => x.playbackStart >= b.playbackStart && shapeOfBeat(x, st2));
+            if (b2) { shape = shapeOfBeat(b2, st2); break; }
+          }
+          return { tick: m.start + b.playbackStart, name: b.chord.name, shape };
         });
-        best?.tl.forEach((x) => {
-          if (x.notes.length < 3) return;
-          const nm = detectChord(x.notes.map((n) => n.midi));
-          if (nm) detectedChords.push({ tick: x.tick, name: nm });
-        });
+        break;
       }
-      src = detectedChords;
+      if (found) ev.push(...found);
     }
+    if (!ev.length) {
+      // подписей нет: распознаём по самой аккордовой дорожке
+      let best = null;
+      order.forEach((ti) => {
+        const tl = trackTimeline(ti);
+        const c = tl.filter((x) => x.notes.length >= 3).length;
+        if (!best || c > best.c) best = { c, tl, ti };
+      });
+      best?.tl.forEach((x) => {
+        if (x.notes.length < 3) return;
+        const nm = detectChord(x.notes.map((n) => n.midi));
+        if (nm) ev.push({ tick: x.tick, name: nm, shape: shapeOfBeat(x.beat, score.tracks[best.ti].staves[0]) });
+      });
+    }
+    ev.sort((a, b) => a.tick - b.tick);
     chordEvents = [];
-    for (const e of src) {
+    for (const e of ev) {
       const last = chordEvents[chordEvents.length - 1];
       if (!last || last.name !== e.name) chordEvents.push(e);
+      else if (!last.shape && e.shape) last.shape = e.shape;
     }
     lastChordIdx = -2;
+  }
+  function pickChords() {} // аккорды общие для всех партий, пересчитывать при смене дорожки не нужно
+
+  // Форма аккорда для показа: по нотам таба, иначе из библиотеки. Заготовки Songsterr (showDiagram=false) не используем.
+  function chordShape(ev) {
+    if (!ev) return null;
+    if (ev.shape) return { name: ev.name, frets: ev.shape };
+    return findChord(ev.name) || findChord(ev.name.split('/')[0]);
   }
 
   // ---------- отрисовка «сцены» ----------
@@ -396,11 +447,12 @@ export function renderPlayer(view, song, onMeta = null) {
     const bn = Math.min(bar.num - 1, Math.floor((tick - bar.start) / beatLen));
     if (bi !== lastBarIdx || bn !== lastBeatNum || force) {
       lastBarIdx = bi; lastBeatNum = bn;
-      $('barOf').innerHTML = `Такт <b>${bi + 1}</b> из ${bars.length}`;
+      $('barOf').innerHTML = `Такт <b>${bar.scoreBar}</b> из ${score.masterBars.length}`;
       $('beatCircles').innerHTML = Array.from({ length: bar.num }, (_, i) => `<i class="${i === bn ? 'on' : ''} ${i < bn ? 'past' : ''}">${i + 1}</i>`).join('');
       renderSections(tick);
-      updLineup(bi + 1);
+      updLineup(bar.scoreBar);
     }
+    if (parts && mixMode === 'minus') applyTimedMix(curBarAhead());
     // аккорд
     const ci = findIdx(chordEvents, tick + 30);
     if (ci !== lastChordIdx || force) {
@@ -409,9 +461,7 @@ export function renderPlayer(view, song, onMeta = null) {
       const nxt = chordEvents.slice(ci + 1).find((e) => e.name !== cur?.name);
       $('chordNow').textContent = cur?.name || (chordEvents.length ? '—' : '·');
       $('chordNext').textContent = nxt?.name || '—';
-      const lib = findChord(cur?.name);
-      const fromTab = cur && score ? findTabChord(cur.name) : null;
-      const shape = fromTab || lib;
+      const shape = chordShape(cur);
       $('chordDiag').innerHTML = shape && roles[viewTrack] !== 'drums' ? chordDiagramSVG(shape, { size: isMobile() ? 0.62 : 0.75, color: ROLE_COLOR[roles[viewTrack]] }) : '';
       view.querySelectorAll('#chordStrip button').forEach((b, i) => {
         b.classList.toggle('on', i === ci);
@@ -429,15 +479,6 @@ export function renderPlayer(view, song, onMeta = null) {
     }
     drawRibbon(tick);
   }
-  function findTabChord(name) {
-    for (const t of score.tracks) {
-      for (const [, c] of t.staves[0].chords || []) {
-        if (c.name === name && c.strings?.length === 6) return { name, frets: c.strings.map((f) => (f == null ? -1 : f)) };
-      }
-    }
-    return null;
-  }
-
   function renderViz(ti, active, chordEv) {
     const el = $('viz');
     if (!score) return;
@@ -467,7 +508,7 @@ export function renderPlayer(view, song, onMeta = null) {
     const marks = [];
     // форма текущего аккорда (призрачно) — только для 6-струнной гитары
     if (tuning.length === 6 && chordEv && role !== 'lead') {
-      const shape = findTabChord(chordEv.name) || findChord(chordEv.name);
+      const shape = chordShape(chordEv);
       shape?.frets.forEach((f, i) => {
         if (f > 0) marks.push({ s: i + 1, f, color, ring: true, r: 12, opacity: 0.35 });
       });
@@ -614,8 +655,8 @@ export function renderPlayer(view, song, onMeta = null) {
       b.classList.toggle('cur', tick >= s.start && tick < s.end);
       b.classList.toggle('loop', i === loopSection);
       if (bars.length && myParts().length) {
-        const fromBar = bars.findIndex((x) => x.start >= s.start) + 1;
-        const toBar = bars.findIndex((x) => x.end >= s.end) + 1;
+        const fromBar = (bars.find((x) => x.start >= s.start) || bars[0]).scoreBar;
+        const toBar = (bars.find((x) => x.end >= s.end) || bars[bars.length - 1]).scoreBar;
         b.classList.toggle('mine', myParts().some((p) => p.from <= toBar && p.to >= fromBar));
       }
     });
@@ -638,6 +679,8 @@ export function renderPlayer(view, song, onMeta = null) {
     } else if (loopSection === i) {
       loopSection = -1;
       api.playbackRange = null;
+      api.isLooping = false;
+      $('btnLoop').classList.remove('on');
       toast('Повтор части выключен');
     } else {
       if (loopSection >= 0) { loopSection = -1; api.playbackRange = null; }
@@ -687,8 +730,8 @@ export function renderPlayer(view, song, onMeta = null) {
     if (btn.dataset.act === 'view') setViewTrack(i);
     if (btn.dataset.act === 'mute') {
       muted.has(i) ? muted.delete(i) : muted.add(i);
-      btn.classList.toggle('on', muted.has(i));
-      api.changeTrackMute([score.tracks[i]], muted.has(i));
+      api.changeTrackMute([score.tracks[i]], muted.has(i) || timedMuted.has(i));
+      updMuteButtons();
     }
   });
   let pendingRestore = null;
@@ -701,7 +744,7 @@ export function renderPlayer(view, song, onMeta = null) {
     }
     api.renderTracks([score.tracks[i]]);
     timeline = trackTimeline(i);
-    if (chordsByTrack.length) { pickChords(); renderChordStrip(); }
+
     currentBeatIdx = -2;
     applyMix();
     setRoleChips();
@@ -741,8 +784,9 @@ export function renderPlayer(view, song, onMeta = null) {
     const tr = score.tracks;
     api.changeTrackSolo(tr, false);
     api.changeTrackMute(tr, false);
-    muted.clear();
     timedMuted.clear();
+    if (muted.size) api.changeTrackMute([...muted].map((i) => tr[i]).filter(Boolean), true); // ручные «M» сохраняем
+    updMuteButtons();
     if (myParts().length) {
       // по составу группы: глушим/солируем только мои дорожки и только в моих тактах
       const mine = [...new Set(myParts().map((p) => p.track))].map((i) => tr[i]).filter(Boolean);
@@ -754,31 +798,48 @@ export function renderPlayer(view, song, onMeta = null) {
     if (mixMode === 'solo') api.changeTrackSolo([tr[viewTrack]], true);
   }
   const timedMuted = new Set();
+  function updMuteButtons() {
+    view.querySelectorAll('.mixer-row').forEach((row) => {
+      const i = +row.dataset.i;
+      const b = row.querySelector('[data-act="mute"]');
+      if (!b) return;
+      b.classList.toggle('on', muted.has(i) || timedMuted.has(i));
+      b.title = timedMuted.has(i) ? 'Заглушено: сейчас ваши такты («Без меня»)' : 'Заглушить';
+    });
+  }
+  // номер такта в партитуре (как в составе группы и в Songsterr) с небольшим упреждением
   function curBarAhead() {
-    const t = curTick() + TPQ / 4; // небольшой запас, чтобы первая нота моего такта уже не звучала
-    const i = bars.findIndex((b) => t >= b.start && t < b.end);
-    return (i < 0 ? 0 : i) + 1;
+    const t = curTick() + TPQ / 4; // запас, чтобы первая нота моего такта уже не звучала
+    const b = bars.find((x) => t >= x.start && t < x.end) || bars[0];
+    return b ? b.scoreBar : 1;
   }
   function applyTimedMix(bar) {
     if (!score || mixMode !== 'minus' || !myParts().length) return;
     const want = new Set(myParts().filter((p) => bar >= p.from && bar <= p.to).map((p) => p.track));
-    for (const t of [...timedMuted]) if (!want.has(t)) { api.changeTrackMute([score.tracks[t]], false); timedMuted.delete(t); }
-    for (const t of want) if (!timedMuted.has(t)) { api.changeTrackMute([score.tracks[t]], true); timedMuted.add(t); }
+    let changed = false;
+    for (const t of [...timedMuted]) if (!want.has(t)) { if (!muted.has(t)) api.changeTrackMute([score.tracks[t]], false); timedMuted.delete(t); changed = true; }
+    for (const t of want) if (!timedMuted.has(t)) { api.changeTrackMute([score.tracks[t]], true); timedMuted.add(t); changed = true; }
+    if (changed) updMuteButtons();
   }
   let lastWhoBar = -1;
+  let lastMySeg = null;
   function updLineup(bar) {
     if (!parts) return;
-    applyTimedMix(curBarAhead());
     if (bar === lastWhoBar) return;
     lastWhoBar = bar;
     const now = partsAt(bar);
     const el = $('whoNow');
     el.hidden = false;
     const mineNow = now.filter((p) => p.member === me);
-    // моя партия перешла на другую дорожку (например, с перебора на соло) — переключаем гриф и табы
-    if (mineNow.length && !mineNow.some((p) => p.track === viewTrack) && score.tracks[mineNow[0].track]) {
+    // моя партия перешла на другую дорожку (например, с перебора на соло) — переключаем гриф и табы.
+    // Только в момент перехода: если человек сам открыл чужую дорожку (👁), не мешаем.
+    const seg = mineNow[0] || null;
+    const myTracks = new Set(myParts().map((p) => p.track));
+    const switched = seg && seg.track !== viewTrack && myTracks.has(viewTrack); // смотрю свою дорожку, а играть надо на другой
+    if (seg) lastMySeg = seg;
+    if (switched && score.tracks[seg.track]) {
       lastWhoBar = -1;
-      setViewTrack(mineNow[0].track);
+      setViewTrack(seg.track);
       toast(`Переход: ${score.tracks[mineNow[0].track].name.split('|').pop().trim()}`);
       return;
     }
@@ -810,6 +871,7 @@ export function renderPlayer(view, song, onMeta = null) {
     const c = e.target.closest('.chip');
     if (!c || !score) return;
     me = c.dataset.member;
+    lastMySeg = null;
     st.profile.member = me;
     const m = members.find((x) => x.id === me);
     if (m) st.profile.role = m.role;
@@ -933,41 +995,49 @@ export function renderPlayer(view, song, onMeta = null) {
     $('latVal').textContent = latency;
     localStorage.setItem('kb-latency', latency);
   });
+  let recStarting = false;
   async function startRec() {
+    if (rec || recStarting) return; // защита от двойного нажатия, пока браузер спрашивает микрофон
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast('Браузер не поддерживает запись с микрофона');
     stopTake();
     let stream;
+    recStarting = true;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     } catch {
       return toast('Нет доступа к микрофону — разрешите его в настройках браузера');
+    } finally {
+      recStarting = false;
     }
+    if (destroyed) { stream.getTracks().forEach((t) => t.stop()); return; } // ушли со страницы, пока ждали микрофон
     if (pos.playing) api.pause();
     mixMode = 'minus';
     applyMix();
     setRoleChips();
     const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find((m) => MediaRecorder.isTypeSupported?.(m)) || '';
     const recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-    rec = { recorder, chunks: [], stream, startTick: pos.tick, startedAt: performance.now(), offset: null, speed: api.playbackSpeed, role: roles[viewTrack] };
-    recorder.ondataavailable = (e) => e.data.size && rec.chunks.push(e.data);
-    recorder.onstop = saveRec;
+    const r = { recorder, chunks: [], stream, startTick: pos.tick, startedAt: performance.now(), offset: null, speed: api.playbackSpeed, role: roles[viewTrack] };
+    rec = r;
+    recorder.ondataavailable = (e) => e.data.size && r.chunks.push(e.data);
+    recorder.onstop = () => saveRec(r);
     recorder.start();
     setRecUI(true);
     api.play();
   }
   function stopRec() {
-    if (!rec) return;
-    if (rec.recorder.state !== 'inactive') rec.recorder.stop();
-    rec.stream.getTracks().forEach((t) => t.stop());
+    const r = rec;
+    if (!r) return;
+    rec = null;
+    r.endedAt = performance.now();
+    if (r.recorder.state !== 'inactive') r.recorder.stop();
+    r.stream.getTracks().forEach((t) => t.stop());
     if (pos.playing) api.pause();
     setRecUI(false);
   }
-  async function saveRec() {
-    const r = rec;
-    rec = null;
-    if (!r || !r.chunks.length) return;
+  async function saveRec(r) {
+    if (!r || !r.chunks.length || destroyed) return;
     const blob = new Blob(r.chunks, { type: r.chunks[0].type || 'audio/webm' });
-    const dur = (performance.now() - r.startedAt) / 1000;
+    const dur = ((r.endedAt || performance.now()) - r.startedAt) / 1000;
     if (dur < 2) return toast('Слишком короткая запись');
     await recs.put({ id: 'rec-' + Date.now(), song: song.id, role: r.role, blob, startTick: r.startTick, offset: r.offset ?? 0, speed: r.speed, dur, at: Date.now() });
     toast('Дубль сохранён — нажмите ▶, чтобы послушать с группой');
@@ -979,7 +1049,7 @@ export function renderPlayer(view, song, onMeta = null) {
     if (take && playing && !take.started) {
       take.started = true;
       take.audio.currentTime = Math.max(0, (take.r.offset + latency) / 1000);
-      take.audio.play();
+      take.audio.play().catch(() => toast('Телефон не дал включить запись — нажмите ▶ у дубля ещё раз'));
     }
     if (take && !playing && take.started) stopTake();
   }
@@ -1016,7 +1086,10 @@ export function renderPlayer(view, song, onMeta = null) {
     api.tickPosition = r.startTick;
     setTimeout(() => api.play(), 120);
   }
+  let recUrls = [];
   async function renderRecs() {
+    recUrls.forEach((u) => URL.revokeObjectURL(u));
+    recUrls = [];
     let list = [];
     try { list = (await recs.all()).filter((r) => r.song === song.id).sort((a, b) => b.at - a.at); } catch {}
     const el = $('recList');
@@ -1033,6 +1106,7 @@ export function renderPlayer(view, song, onMeta = null) {
     el.querySelectorAll('[data-act="dl"]').forEach((a) => {
       const r = list.find((x) => x.id === a.closest('[data-id]').dataset.id);
       a.href = URL.createObjectURL(r.blob);
+      recUrls.push(a.href);
     });
     el.onclick = async (e) => {
       const b = e.target.closest('button');
@@ -1101,9 +1175,12 @@ export function renderPlayer(view, song, onMeta = null) {
     destroyed = true;
     if (rec) stopRec();
     stopTake();
+    recUrls.forEach((u) => URL.revokeObjectURL(u));
+    releaseWake();
     cancelAnimationFrame(raf);
     clearInterval(practiceTimer);
     document.removeEventListener('keydown', onKey);
+    document.removeEventListener('visibilitychange', onVisibility);
     window.removeEventListener('resize', onResize);
     try { api.destroy(); } catch {}
   };

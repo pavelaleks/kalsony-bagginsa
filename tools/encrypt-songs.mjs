@@ -3,19 +3,20 @@
 //
 //   BAND_PASSWORD='пароль группы' node tools/encrypt-songs.mjs
 //
-// Пароль нигде не сохраняется. Участники вводят его в приложении один раз.
+// Пароль нигде не сохраняется. Участники получают ссылку-приглашение .../#/join/<пароль> (или вводят пароль один раз).
+// Сменить пароль: удалить songs/band/meta.json и запустить скрипт с новым паролем.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, unlinkSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const pass = process.env.BAND_PASSWORD;
+const pass = (process.env.BAND_PASSWORD || '').trim();
 if (!pass || pass.length < 6) {
   console.error('Укажите пароль группы (минимум 6 символов): BAND_PASSWORD=... node tools/encrypt-songs.mjs');
   process.exit(1);
 }
 const { subtle } = globalThis.crypto;
-const ITER = 250000;
+const ITER = 600000; // рекомендация OWASP для PBKDF2-SHA256
 const outDir = join(root, 'songs', 'band');
 mkdirSync(outDir, { recursive: true });
 
@@ -24,7 +25,7 @@ const metaPath = join(outDir, 'meta.json');
 let meta = existsSync(metaPath) ? JSON.parse(readFileSync(metaPath, 'utf8')) : null;
 const salt = meta ? Buffer.from(meta.salt, 'base64') : crypto.getRandomValues(new Uint8Array(16));
 const baseKey = await subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
-const key = await subtle.deriveKey({ name: 'PBKDF2', salt, iterations: ITER, hash: 'SHA-256' }, baseKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+const key = await subtle.deriveKey({ name: 'PBKDF2', salt, iterations: meta?.iter ?? ITER, hash: 'SHA-256' }, baseKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 const enc = async (bytes) => {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes));
@@ -48,7 +49,7 @@ if (meta) {
 
 const list = JSON.parse(readFileSync(join(root, 'songs', 'private', 'index.json'), 'utf8'));
 const index = [];
-const keep = new Set(['meta.json', 'index.json']);
+const keep = new Set(); // удаляем только устаревшие *.enc, json-файлы (состав группы и т.п.) не трогаем
 for (const s of list) {
   const bytes = readFileSync(join(root, s.file));
   const name = `${s.id}.enc`;
@@ -58,6 +59,6 @@ for (const s of list) {
   index.push({ ...rest, file: `songs/band/${name}`, format: 'binary', encrypted: true });
   console.log('зашифровано:', s.title, `(${bytes.length} байт)`);
 }
-for (const f of readdirSync(outDir)) if (!keep.has(f)) unlinkSync(join(outDir, f));
+for (const f of readdirSync(outDir)) if (f.endsWith('.enc') && !keep.has(f)) unlinkSync(join(outDir, f));
 writeFileSync(join(outDir, 'index.json'), JSON.stringify(index, null, 2) + '\n');
 console.log('готово:', index.length, 'песен → songs/band/');

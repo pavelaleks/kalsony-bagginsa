@@ -4,13 +4,13 @@
       "id": "pavel",
       "name": "Павел",
       "role": "lead",
-      "instrument": "Гитара / бас"
+      "instrument": "Гитара (овердрайв) / бас"
     },
     {
       "id": "nikita",
       "name": "Никита",
       "role": "rhythm",
-      "instrument": "Ритм-гитара"
+      "instrument": "Гитара (переборы)"
     },
     {
       "id": "vitalya",
@@ -36,29 +36,50 @@
       },
       {
         "member": "nikita",
+        "track": 2,
+        "from": 9,
+        "to": 32,
+        "note": "переборы: вступление и 1-й куплет"
+      },
+      {
+        "member": "nikita",
+        "track": 2,
+        "from": 45,
+        "to": 64,
+        "note": "переборы: пост-припев и 2-й куплет"
+      },
+      {
+        "member": "nikita",
+        "track": 2,
+        "from": 84,
+        "to": 88,
+        "note": "перебор в брейкдауне"
+      },
+      {
+        "member": "pavel",
         "track": 3,
         "from": 5,
-        "to": 108,
-        "note": "ритм"
+        "to": 17,
+        "note": "рифф, овердрайв"
       },
       {
         "member": "pavel",
-        "track": 2,
-        "from": 5,
-        "to": 76,
-        "note": "овердрайв"
+        "track": 3,
+        "from": 33,
+        "to": 49,
+        "note": "припев, овердрайв"
       },
       {
         "member": "pavel",
-        "track": 2,
-        "from": 77,
-        "to": 80,
-        "note": "проигрыш"
+        "track": 3,
+        "from": 65,
+        "to": 83,
+        "note": "припев и проигрыш"
       },
       {
         "member": "pavel",
-        "track": 2,
-        "from": 81,
+        "track": 3,
+        "from": 85,
         "to": 88,
         "note": "брейкдаун"
       },
@@ -66,28 +87,28 @@
         "member": "pavel",
         "track": 2,
         "from": 89,
-        "to": 100,
-        "note": "соло"
+        "to": 103,
+        "note": "соло и концовка"
       },
       {
         "member": "pavel",
-        "track": 2,
-        "from": 101,
-        "to": 108,
-        "note": "концовка"
+        "track": 3,
+        "from": 105,
+        "to": 106,
+        "note": "финальные аккорды"
       },
       {
         "member": "vitalya",
         "track": 4,
-        "from": 1,
-        "to": 108,
+        "from": 4,
+        "to": 107,
         "note": "бас"
       },
       {
         "member": "sergey",
         "track": 5,
-        "from": 1,
-        "to": 108,
+        "from": 4,
+        "to": 107,
         "note": "барабаны"
       }
     ],
@@ -95,28 +116,35 @@
       {
         "member": "nikita",
         "track": 1,
-        "from": 1,
-        "to": 165,
+        "from": 6,
+        "to": 7,
+        "note": "аккорды"
+      },
+      {
+        "member": "nikita",
+        "track": 1,
+        "from": 12,
+        "to": 159,
         "note": "аккорды фоном"
       },
       {
         "member": "pavel",
         "track": 4,
-        "from": 1,
-        "to": 165,
+        "from": 13,
+        "to": 162,
         "note": "бас"
       },
       {
         "member": "sergey",
         "track": 7,
-        "from": 1,
-        "to": 165,
+        "from": 5,
+        "to": 159,
         "note": "барабаны"
       },
       {
         "member": "vitalya",
         "track": 2,
-        "from": 1,
+        "from": 2,
         "to": 20,
         "note": "интро (Каспарян)"
       },
@@ -145,7 +173,7 @@
         "member": "vitalya",
         "track": 3,
         "from": 129,
-        "to": 165,
+        "to": 163,
         "note": "соло"
       }
     ]

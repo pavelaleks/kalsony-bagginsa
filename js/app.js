@@ -16,10 +16,12 @@ async function allSongs() {
 }
 
 // ---------- Песни ----------
-async function renderSongs() {
+async function renderSongs(alive = () => true) {
   const st = getState();
   const allList = await allSongs();
   const locked = allList.some((x) => x.encrypted) && !(await isUnlocked());
+  if (!alive()) return;
+  if (!locked && allList.some((x) => x.encrypted)) precacheBand();
   const songs = locked ? allList.filter((x) => !x.encrypted) : allList;
   const mins = Math.round(st.days[today()] || 0);
   const goal = st.profile.dailyGoal || 20;
@@ -56,8 +58,8 @@ async function renderSongs() {
 
     ${locked ? `<div class="card grid lock-card" style="margin-bottom:18px">
       <h2>🔒 Табы группы закрыты паролем</h2>
-      <p class="muted">Здесь настоящие табы из Songsterr. Введите пароль группы один раз — на этом устройстве он запомнится.</p>
-      <form class="row" id="unlockForm"><input type="password" id="bandPass" placeholder="Пароль группы" autocomplete="current-password" style="flex:1;min-width:200px"/><button class="btn primary">Открыть</button></form>
+      <p class="muted">Здесь настоящие табы из Songsterr. Откройте ссылку-приглашение, которую прислали в чат группы, — или введите ключ группы. Один раз на устройстве.</p>
+      <form class="row" id="unlockForm"><input type="password" id="bandPass" placeholder="Ключ группы" autocomplete="current-password" style="flex:1;min-width:200px"/><button class="btn primary">Открыть</button></form>
     </div>` : ''}
     <div class="import-zone card" id="importZone" hidden>
       <div class="row"><h2>Добавить песню</h2><span class="spacer"></span><button class="btn small ghost" id="closeImport">✕</button></div>
@@ -86,15 +88,12 @@ async function renderSongs() {
   view.querySelector('#unlockForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const ok = await unlock(view.querySelector('#bandPass').value);
-    if (ok) { toast('Табы группы открыты 🎸'); renderSongs(); } else toast('Неверный пароль');
+    if (ok) { toast('Табы группы открыты 🎸'); precacheBand(); renderSongs(); } else toast('Неверный ключ');
   });
   const zone = view.querySelector('#importZone');
   view.querySelector('#btnImport').onclick = () => { zone.hidden = false; zone.scrollIntoView({ behavior: 'smooth' }); };
   view.querySelector('#closeImport').onclick = () => (zone.hidden = true);
   view.querySelector('#fileInput').onchange = (e) => importFiles([...e.target.files]);
-  ['dragenter', 'dragover'].forEach((t) => view.addEventListener(t, (e) => { e.preventDefault(); zone.hidden = false; zone.classList.add('drag'); }));
-  view.addEventListener('dragleave', (e) => { if (!view.contains(e.relatedTarget)) zone.classList.remove('drag'); });
-  view.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('drag'); importFiles([...e.dataTransfer.files]); });
   view.querySelector('#btnUrl').onclick = async () => {
     const url = view.querySelector('#urlInput').value.trim();
     if (!url) return;
@@ -195,23 +194,74 @@ async function openSong(id) {
 }
 
 // ---------- Роутер ----------
+let routeId = 0;
 async function route() {
+  const my = ++routeId;
   if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
   const [, page = 'songs', arg] = (location.hash || '#/songs').split('/');
+  if (page === 'join') {
+    // ссылка-приглашение: .../#/join/<ключ группы> — открываем табы и убираем ключ из адресной строки
+    history.replaceState(null, '', location.pathname + '#/songs');
+    const ok = await unlock(decodeURIComponent(arg || '')).catch(() => false);
+    toast(ok ? 'Добро пожаловать! Табы группы открыты 🎸' : 'Ссылка-приглашение не подошла — попросите новую');
+    if (ok) precacheBand();
+    return route();
+  }
   document.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('active', a.dataset.route === (page === 'song' ? 'songs' : page)));
   view.innerHTML = '';
   window.scrollTo(0, 0);
-  if (page === 'song') cleanup = await openSong(decodeURIComponent(arg || ''));
+  if (page === 'song') {
+    const c = await openSong(decodeURIComponent(arg || ''));
+    // пока песня расшифровывалась, пользователь мог уйти на другую страницу — тогда сразу закрываем плеер
+    if (my !== routeId) { try { c?.(); } catch {} return; }
+    cleanup = c;
+  }
   else if (page === 'learn') cleanup = renderLearn(view, arg);
   else if (page === 'drums') cleanup = renderDrums(view);
   else if (page === 'progress') cleanup = renderProgress(view);
-  else await renderSongs();
+  else await renderSongs(() => my === routeId);
   updStreak();
 }
 function updStreak() {
   const n = streak();
   document.getElementById('navStreak').innerHTML = `<b>🔥 ${n}</b>${n % 10 === 1 && n % 100 !== 11 ? 'день' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'дня' : 'дней'} подряд`;
 }
+// Перетаскивание файлов: обработчики вешаются один раз и работают только на странице песен
+const songsZone = () => view.querySelector('#importZone');
+['dragenter', 'dragover'].forEach((t) => view.addEventListener(t, (e) => {
+  const zone = songsZone();
+  if (!zone) return;
+  e.preventDefault();
+  zone.hidden = false;
+  zone.classList.add('drag');
+}));
+view.addEventListener('dragleave', (e) => { if (!view.contains(e.relatedTarget)) songsZone()?.classList.remove('drag'); });
+view.addEventListener('drop', (e) => {
+  const zone = songsZone();
+  if (!zone) return;
+  e.preventDefault();
+  zone.classList.remove('drag');
+  importFiles([...e.dataTransfer.files]);
+});
+
+// Офлайн: после открытия табов скачиваем все песни группы и звуки в отдельный кэш (для точки без интернета)
+let precached = false;
+async function precacheBand() {
+  if (precached || !('caches' in window)) return;
+  precached = true;
+  try {
+    const list = await (await fetch('songs/band/index.json', { cache: 'no-cache' })).json();
+    const urls = ['songs/band/index.json', 'songs/band/meta.json', 'songs/band/lineup.json', 'vendor/alphatab/soundfont/sonivox.sf2', ...list.map((x) => x.file)];
+    const c = await caches.open('kb-songs');
+    await Promise.all(urls.map(async (u) => {
+      const r = await fetch(u, { cache: 'no-cache' });
+      if (r.ok) await c.put(u, r);
+    }));
+  } catch {
+    precached = false;
+  }
+}
+
 window.addEventListener('hashchange', route);
 window.addEventListener('kb:progress', updStreak);
 route();

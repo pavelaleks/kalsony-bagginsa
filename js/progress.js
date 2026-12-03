@@ -122,16 +122,17 @@ export function renderProgress(view) {
       el.innerHTML = `
         <h3>Рейтинг недели</h3>
         <div class="grid" style="gap:6px">${ranked.map((r, i) => `
-          <div class="mixer-row role-${r.role}" style="grid-template-columns:28px 12px 1fr auto auto">
+          <div class="mixer-row role-${safeRole(r.role)}" style="grid-template-columns:28px 12px 1fr auto auto">
             <b>${['🥇', '🥈', '🥉'][i] || i + 1}</b><span class="dot role-dot"></span>
-            <div class="name">${esc(r.member)}${r.member === st2.sync.member ? ' (я)' : ''}<small>${roleName(r.role)} · обновлено ${new Date(r.updated_at).toLocaleString('ru', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></div>
-            <span class="pill">${Math.round(weekMinutes(r.data?.days))} мин</span><span class="pill">🔥 ${r.data?.streak || 0}</span>
+            <div class="name">${esc(r.member)}${r.member === st2.sync.member ? ' (я)' : ''}<small>${esc(roleName(safeRole(r.role)))} · обновлено ${new Date(r.updated_at).toLocaleString('ru', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></div>
+            <span class="pill">${Math.round(weekMinutes(r.data?.days))} мин</span><span class="pill">🔥 ${num(r.data?.streak)}</span>
           </div>`).join('')}</div>
         <h3 style="margin-top:12px">Кто что выучил</h3>
-        <div class="overflow"><table class="matrix"><tr><th>Песня</th>${ranked.map((r) => `<th><span class="dot role-dot role-${r.role}"></span> ${esc(r.member)}</th>`).join('')}</tr>
+        <div class="overflow"><table class="matrix"><tr><th>Песня</th>${ranked.map((r) => `<th><span class="dot role-dot role-${safeRole(r.role)}"></span> ${esc(r.member)}</th>`).join('')}</tr>
         ${songs.map((sg) => `<tr><td>${esc(sg.title)}</td>${ranked.map((r) => {
-          const lvl = r.data?.songs?.[sg.id]?.readiness?.[r.role] ?? 0;
-          const sp = r.data?.songs?.[sg.id]?.bestSpeed?.[r.role];
+          // данные других участников приходят из общей базы — доверять им нельзя: только числа в допустимых пределах
+          const lvl = Math.max(0, Math.min(4, num(r.data?.songs?.[sg.id]?.readiness?.[r.role])));
+          const sp = num(r.data?.songs?.[sg.id]?.bestSpeed?.[r.role]);
           return `<td class="lvl-${lvl}">${READINESS[lvl]}${sp ? ` <span class="muted small">${sp}%</span>` : ''}</td>`;
         }).join('')}</tr>`).join('')}</table></div>
         <p class="muted small">Песни импортируются у каждого отдельно — чтобы совпадали, кладите общие табы в папку songs/ репозитория.</p>`;
@@ -175,4 +176,13 @@ function plural(n, one, few, many) {
   if (m10 === 1 && m100 !== 11) return one;
   if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
   return many;
+}
+
+// Защита от подмены данных в общей базе: роль только из списка, числа только числа
+function safeRole(r) {
+  return ROLES.some((x) => x.id === r) ? r : 'rhythm';
+}
+function num(v) {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? n : 0;
 }

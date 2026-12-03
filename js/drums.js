@@ -119,8 +119,10 @@ export function renderDrums(view) {
   let taps = [];
   $('tap').onclick = () => {
     const now = performance.now();
-    taps = taps.filter((t) => now - t < 2500);
+    // новая серия, если пауза между нажатиями больше 3 с; темп считаем по последним 6 нажатиям
+    if (taps.length && now - taps[taps.length - 1] > 3000) taps = [];
     taps.push(now);
+    taps = taps.slice(-6);
     if (taps.length >= 3) {
       const d = (taps[taps.length - 1] - taps[0]) / (taps.length - 1);
       setTempo(60000 / d);

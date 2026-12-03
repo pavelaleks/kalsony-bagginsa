@@ -53,10 +53,18 @@ const defaults = () => ({
   setlist: [],
 });
 let state = null;
+// старые сохранения могут не содержать новых вложенных полей — дополняем их значениями по умолчанию
+function mergeDefaults(saved) {
+  const d = defaults();
+  const out = Object.assign(d, saved);
+  for (const k of ['profile', 'quiz', 'drums']) out[k] = Object.assign(defaults()[k], saved?.[k] || {});
+  out.drums.bestTempo ||= {};
+  return out;
+}
 export function getState() {
   if (!state) {
     try {
-      state = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}'));
+      state = mergeDefaults(JSON.parse(localStorage.getItem(KEY) || '{}'));
     } catch {
       state = defaults();
     }
@@ -102,7 +110,7 @@ export function exportState() {
 }
 export function importState(json) {
   const incoming = JSON.parse(json);
-  state = Object.assign(defaults(), incoming);
+  state = mergeDefaults(incoming);
   localStorage.setItem(KEY, JSON.stringify(state));
 }
 
