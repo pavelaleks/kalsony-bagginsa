@@ -100,7 +100,8 @@ export function renderPlayer(view, song, onMeta = null) {
       <div class="stage-top">
         <div class="chord-now" id="chordNow">—</div>
         <div class="stage-meta">
-          <div class="bar-of" id="barOf">Такт — из —</div>
+          <div class="bar-line"><div class="bar-of" id="barOf">Такт — из —</div><button class="neck-btn" id="neckToggle" title="Повернуть гриф" aria-label="Повернуть гриф">⇅</button></div>
+          <div class="beat-bar" id="beatBar"></div>
           <div class="chord-next">Дальше: <b id="chordNext">—</b></div>
         </div>
         <div class="chord-diag" id="chordDiag"></div>
@@ -108,7 +109,7 @@ export function renderPlayer(view, song, onMeta = null) {
       <div class="step-big" id="stepBig" hidden></div>
       <div class="lyrics" id="lyrics" hidden></div>
       <div class="who-now" id="whoNow" hidden></div>
-      <div class="beats-row"><div class="beat-circles" id="beatCircles"></div><button class="btn small ghost" id="neckToggle" title="Повернуть гриф">⇅ Гриф</button></div>
+      <div class="count-big" id="countBig" hidden></div>
       <div class="viz" id="viz"></div>
       <canvas class="ribbon" id="ribbon" height="150"></canvas>
       <div class="chord-strip" id="chordStrip"></div>
@@ -584,6 +585,22 @@ export function renderPlayer(view, song, onMeta = null) {
     return ans;
   };
   let lastChordIdx = -2, lastBarIdx = -2, lastBeatNum = -2;
+  // Крупный отсчёт «4-3-2-1» только в такте перед вступлением выбранной партии
+  function updCountdown(bar, bn) {
+    const el = $('countBig');
+    let show = '';
+    if (me && parts && pos.playing) {
+      const nb = bar.scoreBar;
+      const inPart = myParts().some((p) => nb >= p.from && nb <= p.to);
+      const next = myParts().filter((p) => p.from > nb).sort((a, b) => a.from - b.from)[0];
+      if (!inPart && next && next.from - nb === 1) show = String(bar.num - bn);
+    }
+    el.hidden = !show;
+    if (show && el.textContent !== show) {
+      el.textContent = show;
+      el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick');
+    }
+  }
   function draw(force = false) {
     if (destroyed || !bars.length) return;
     const tick = curTick();
@@ -596,9 +613,18 @@ export function renderPlayer(view, song, onMeta = null) {
     if (bi !== lastBarIdx || bn !== lastBeatNum || force) {
       lastBarIdx = bi; lastBeatNum = bn;
       $('barOf').innerHTML = `Такт <b>${bar.scoreBar}</b> из ${score.masterBars.length}`;
-      $('beatCircles').innerHTML = Array.from({ length: bar.num }, (_, i) => `<i class="${i === bn ? 'on' : ''} ${i < bn ? 'past' : ''}">${i + 1}</i>`).join('');
+      // тонкая полоска такта: сегмент на каждую долю, текущий заполняется по ходу
+      if ($('beatBar').childElementCount !== bar.num) $('beatBar').innerHTML = Array.from({ length: bar.num }, () => '<i><b></b></i>').join('');
+      [...$('beatBar').children].forEach((seg, i) => { seg.classList.toggle('on', i === bn); seg.firstChild.style.width = i < bn ? '100%' : '0%'; });
+      // лёгкая вспышка названия аккорда на сильную долю
+      if (bn === 0 && pos.playing) { const cn = $('chordNow'); cn.classList.remove('pulse'); void cn.offsetWidth; cn.classList.add('pulse'); }
+      updCountdown(bar, bn);
       renderSections(tick);
       updLineup(bar.scoreBar);
+    }
+    if (pos.playing) {
+      const seg = $('beatBar').children[bn];
+      if (seg) seg.firstChild.style.width = `${Math.min(100, ((tick - bar.start - bn * beatLen) / beatLen) * 100)}%`;
     }
     if (parts && mixMode === 'minus') applyTimedMix(curBarAhead());
     // аккорд
