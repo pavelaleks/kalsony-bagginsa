@@ -1,4 +1,5 @@
 // Плеер песни: табы (alphaTab), разложение по партиям, живой гриф, бегущая лента, тренажёр скорости.
+import { decryptFile } from './bandlock.js';
 import { recs, ROLES, songState, getState, save, addMinutes, toast, esc, READINESS, roleName } from './store.js';
 import { fretboardSVG, fretboardVerticalSVG, chordDiagramSVG, pianoSVG, findChord, detectChord, noteName, DRUM_PADS, drumPadFor } from './music.js';
 
@@ -972,7 +973,7 @@ export function renderPlayer(view, song, onMeta = null) {
         const text = song.text ?? (await (await fetch(song.file)).text());
         api.tex(text);
       } else {
-        const data = song.data ?? (await (await fetch(song.file)).arrayBuffer());
+        const data = song.data ?? (song.encrypted ? await decryptFile(song.file) : await (await fetch(song.file)).arrayBuffer());
         api.load(data instanceof ArrayBuffer ? new Uint8Array(data) : data);
       }
     } catch (err) {

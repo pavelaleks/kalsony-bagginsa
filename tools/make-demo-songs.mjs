@@ -164,5 +164,5 @@ for (const s of songs) {
   writeFileSync(join(root, 'songs', s.file), buildSong(s));
   index.push({ id: s.id, title: s.title, artist: s.artist, file: `songs/${s.file}`, format: 'tex', tempo: s.tempo, key: s.key, demo: true, note: s.subtitle, songsterr: s.songsterr });
 }
-writeFileSync(join(root, 'songs', 'index.json'), JSON.stringify(index, null, 2) + '\n');
+writeFileSync(join(root, 'songs', 'demo-index.json'), JSON.stringify(index, null, 2) + '\n'); // демо в список не попадают
 console.log('ok', index.map((i) => i.file));

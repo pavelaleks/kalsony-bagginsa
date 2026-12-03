@@ -115,7 +115,7 @@ export const ROLES = [
   { id: 'vocals', name: 'Вокал', short: 'Вокал' },
 ];
 
-// Каталог песен: общий (songs/index.json, попадает в git) + личный (songs/private/index.json, в git не попадает)
+// Каталог песен: личный (songs/private, вне git) + табы группы (songs/band, зашифрованы) + открытые (songs/index.json)
 export async function loadCatalog() {
   const get = async (u) => {
     try {
@@ -125,8 +125,10 @@ export async function loadCatalog() {
       return [];
     }
   };
-  const [pub, priv] = await Promise.all([get('songs/index.json'), get('songs/private/index.json')]);
-  return [...priv, ...pub];
+  const [pub, band, priv] = await Promise.all([get('songs/index.json'), get('songs/band/index.json'), get('songs/private/index.json')]);
+  // одна и та же песня может быть и в личной папке (без шифрования), и в общей зашифрованной — берём первую
+  const seen = new Set();
+  return [...priv, ...band, ...pub].filter((s) => !seen.has(s.id) && seen.add(s.id));
 }
 export const roleName = (id) => ROLES.find((r) => r.id === id)?.name || id;
 export const READINESS = ['не начинал', 'разбираю', 'медленно', 'в темпе', 'на сцене'];

@@ -1,0 +1,26 @@
+[
+  {
+    "id": "zombie-songsterr",
+    "title": "Zombie",
+    "artist": "The Cranberries",
+    "tempo": 83,
+    "key": "Em",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/cranberries-zombie-tab-s431",
+    "file": "songs/band/zombie-songsterr.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "spokoynaya-noch-songsterr",
+    "title": "Спокойная ночь",
+    "artist": "Кино",
+    "tempo": 102,
+    "key": "Am",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/tab-s6711t2",
+    "file": "songs/band/spokoynaya-noch-songsterr.enc",
+    "format": "binary",
+    "encrypted": true
+  }
+]

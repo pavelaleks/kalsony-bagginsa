@@ -4,6 +4,7 @@ import { renderLearn } from './learn.js';
 import { renderDrums } from './drums.js';
 import { renderProgress } from './progress.js';
 import { bandReadiness } from './sync.js';
+import { unlock, isUnlocked } from './bandlock.js';
 
 const view = document.getElementById('view');
 let cleanup = null;
@@ -17,7 +18,9 @@ async function allSongs() {
 // ---------- Песни ----------
 async function renderSongs() {
   const st = getState();
-  const songs = await allSongs();
+  const allList = await allSongs();
+  const locked = allList.some((x) => x.encrypted) && !(await isUnlocked());
+  const songs = locked ? allList.filter((x) => !x.encrypted) : allList;
   const mins = Math.round(st.days[today()] || 0);
   const goal = st.profile.dailyGoal || 20;
   const myRole = st.profile.role;
@@ -49,6 +52,11 @@ async function renderSongs() {
       </div>
     </div>
 
+    ${locked ? `<div class="card grid lock-card" style="margin-bottom:18px">
+      <h2>🔒 Табы группы закрыты паролем</h2>
+      <p class="muted">Здесь настоящие табы из Songsterr. Введите пароль группы один раз — на этом устройстве он запомнится.</p>
+      <form class="row" id="unlockForm"><input type="password" id="bandPass" placeholder="Пароль группы" autocomplete="current-password" style="flex:1;min-width:200px"/><button class="btn primary">Открыть</button></form>
+    </div>` : ''}
     <div class="import-zone card" id="importZone" hidden>
       <div class="row"><h2>Добавить песню</h2><span class="spacer"></span><button class="btn small ghost" id="closeImport">✕</button></div>
       <p class="muted small">На Songsterr откройте песню → меню «⋯» / Export → <b>Guitar Pro</b>. Перетащите файл сюда или выберите.
@@ -73,6 +81,11 @@ async function renderSongs() {
       ${songs.map((s) => songCard(s)).join('') || '<div class="empty">Пока пусто — добавьте первую песню</div>'}
     </div>
   `;
+  view.querySelector('#unlockForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ok = await unlock(view.querySelector('#bandPass').value);
+    if (ok) { toast('Табы группы открыты 🎸'); renderSongs(); } else toast('Неверный пароль');
+  });
   const zone = view.querySelector('#importZone');
   view.querySelector('#btnImport').onclick = () => { zone.hidden = false; zone.scrollIntoView({ behavior: 'smooth' }); };
   view.querySelector('#closeImport').onclick = () => (zone.hidden = true);
@@ -155,6 +168,11 @@ async function importFiles(list) {
 
 async function openSong(id) {
   const demo = (await demoSongs()).find((s) => s.id === id);
+  if (demo?.encrypted && !(await isUnlocked())) {
+    toast('Сначала введите пароль группы');
+    location.hash = '#/songs';
+    return null;
+  }
   if (demo) return renderPlayer(view, demo);
   const rec = await files.get(id);
   if (!rec) {
