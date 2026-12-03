@@ -58,8 +58,8 @@ async function renderSongs(alive = () => true) {
 
     ${locked ? `<div class="card grid lock-card" style="margin-bottom:18px">
       <h2>🔒 Табы группы закрыты паролем</h2>
-      <p class="muted">Здесь настоящие табы из Songsterr. Откройте ссылку-приглашение, которую прислали в чат группы, — или введите ключ группы. Один раз на устройстве.</p>
-      <form class="row" id="unlockForm"><input type="password" id="bandPass" placeholder="Ключ группы" autocomplete="current-password" style="flex:1;min-width:200px"/><button class="btn primary">Открыть</button></form>
+      <p class="muted">Здесь настоящие табы из Songsterr. Откройте ссылку-приглашение из чата группы — или скопируйте её и вставьте сюда. Один раз на устройстве.</p>
+      <form class="row" id="unlockForm"><input type="text" id="bandPass" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Ссылка-приглашение или ключ" autocomplete="off" style="flex:1;min-width:200px"/><button class="btn primary">Открыть</button></form>
     </div>` : ''}
     <div class="import-zone card" id="importZone" hidden>
       <div class="row"><h2>Добавить песню</h2><span class="spacer"></span><button class="btn small ghost" id="closeImport">✕</button></div>

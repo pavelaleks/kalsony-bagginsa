@@ -24,14 +24,19 @@ async function open(k, bytes) {
 
 // Проверяет пароль и запоминает его на этом устройстве
 export async function unlock(pass) {
-  const k = await derive(pass.trim());
+  // принимаем и сам ключ, и целую ссылку-приглашение (…/#/join/<ключ>) — удобно вставить из Telegram
+  pass = String(pass || '').trim();
+  const m = /#\/join\/([^\s?#]+)/.exec(pass);
+  if (m) pass = decodeURIComponent(m[1]);
+  if (!pass) return false;
+  const k = await derive(pass);
   try {
     await open(k, b64((await getMeta()).check));
   } catch {
     return false;
   }
   key = k;
-  localStorage.setItem(PASS_KEY, pass.trim());
+  localStorage.setItem(PASS_KEY, pass);
   return true;
 }
 export async function isUnlocked() {
