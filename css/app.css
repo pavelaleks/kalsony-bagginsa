@@ -609,3 +609,21 @@ body.printing { overflow: hidden; }
   .print-bar, .print-status { display: none !important; }
   .at-cursors, .at-cursor-bar, .at-cursor-beat, .at-selection { display: none !important; }
 }
+
+/* ---------- Джем ---------- */
+.jam-now { display: grid; gap: 10px; position: sticky; top: 0; z-index: 5; background: radial-gradient(120% 80% at 0% 0%, #2a2219 0%, var(--panel) 60%); }
+.jam-head { display: flex; align-items: center; gap: 12px; }
+.jam-chord { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; }
+.jam-chord .chord-now { font-size: 56px; }
+.jam-play { width: 72px; height: 72px; border-radius: 50%; font-size: 28px; flex: none; }
+.jam-play.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.jam-tempo .btn.small { min-width: 48px; min-height: 44px; font-size: 20px; }
+.jam-tempo b { font-size: 22px; min-width: 44px; text-align: center; }
+.jam-fb svg { min-width: 680px; }
+.jam-legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); }
+.jam-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+@media (max-width: 820px) { .jam-chord .chord-now { font-size: 46px; } .jam-now { top: 0; } }
+.ico-svg { display: block; margin: 0 auto; }
+.quick b .ico-svg { color: var(--accent); }
+.wide-fb svg { min-width: 680px; }
+#pFb:not(.wide-fb) svg { min-width: 0; }

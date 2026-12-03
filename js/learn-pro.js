@@ -41,7 +41,7 @@ export function voicingsTab(body) {
     </div>
     <div class="card grid">
       <div class="row"><h2 id="vName"></h2><span class="muted" id="vNotes"></span></div>
-      <div class="fb-wrap" id="vMap"></div>
+      <div class="fb-wrap wide-fb" id="vMap"></div>
       <p class="muted small">Все ноты аккорда на грифе: оранжевые — тоника. Ниже — удобные аппликатуры от открытой позиции до 15-го лада. Нажмите на любую — прозвучит и подсветится на грифе.</p>
       <div class="chord-grid" id="vList"></div>
     </div>`;
@@ -89,7 +89,7 @@ export function circleTab(body) {
   let key = 0, minor = false, jam = null;
   body.innerHTML = `
     <div class="card grid">
-      <p class="muted small">Внешний круг — мажорные тональности, внутренний — параллельные минорные (у них одни и те же ноты). Соседние по кругу тональности отличаются одной нотой — поэтому аккорды соседей так хорошо звучат вместе.</p>
+      <p class="muted small">Нажмите тональность. Подсвеченный «клин» — аккорды, которые в ней звучат вместе: снаружи мажорные (I, IV, V), внутри минорные (ii, iii, vi), пунктиром — уменьшённый. Во время проигрывания текущий аккорд горит зелёным. Соседние по кругу тональности отличаются одной нотой — поэтому соседи так хорошо сочетаются.</p>
       <div class="circle-wrap" id="cCircle"></div>
     </div>
     <div class="card grid">
@@ -100,18 +100,41 @@ export function circleTab(body) {
       <div class="row"><span class="muted small">Темп</span><input type="range" id="cTempo" min="60" max="160" value="96" style="max-width:240px"/><b id="cTempoV">96</b></div>
     </div>`;
   const $ = (id) => body.querySelector('#' + id);
-  function drawCircle() {
+  // Подсветка «клина» тональности: 6 соседних аккордов лада + уменьшённый; playing — аккорд, который звучит сейчас
+  function drawCircle(playing = null) {
     const R1 = 150, R2 = 98, cx = 170, cy = 170;
+    const majPc = minor ? (key + 3) % 12 : key; // параллельный мажор задаёт место на круге
+    const k = CIRCLE.indexOf(majPc);
+    const at = (d) => (k + d + 12) % 12;
+    const outerDeg = minor ? { [at(-1)]: 'VI', [at(0)]: 'III', [at(1)]: 'VII' } : { [at(-1)]: 'IV', [at(0)]: 'I', [at(1)]: 'V' };
+    const innerDeg = minor ? { [at(-1)]: 'iv', [at(0)]: 'i', [at(1)]: 'v', [at(2)]: 'ii°' } : { [at(-1)]: 'ii', [at(0)]: 'vi', [at(1)]: 'iii', [at(2)]: 'vii°' };
+    const play = playing ? parseChord(playing) : null;
+    const playMinor = play && (play.q.startsWith('m') || play.q === 'dim');
+    const ang = (i) => (i / 12) * Math.PI * 2 - Math.PI / 2;
     let o = `<svg viewBox="0 0 340 340" class="circle-svg">`;
+    // сектор тональности
+    const a0 = ang(k - 1.5), a1 = ang(k + 1.5), Ro = 172, Ri = 44;
+    const pt = (r, a) => `${(cx + Math.cos(a) * r).toFixed(1)} ${(cy + Math.sin(a) * r).toFixed(1)}`;
+    o += `<path d="M ${pt(Ri, a0)} L ${pt(Ro, a0)} A ${Ro} ${Ro} 0 0 1 ${pt(Ro, a1)} L ${pt(Ri, a1)} A ${Ri} ${Ri} 0 0 0 ${pt(Ri, a0)} Z" fill="rgba(255,181,71,0.10)" stroke="rgba(255,181,71,0.45)" stroke-width="1.5"/>`;
     CIRCLE.forEach((pc, i) => {
-      const ang = (i / 12) * Math.PI * 2 - Math.PI / 2;
+      const a = ang(i);
       const rel = (pc + 9) % 12;
-      const selMaj = !minor && pc === key, selMin = minor && rel === key;
-      const near = !minor ? [CIRCLE[(i + 11) % 12], CIRCLE[(i + 1) % 12]].includes(key) : false;
-      const x1 = cx + Math.cos(ang) * R1 * 0.82, y1 = cy + Math.sin(ang) * R1 * 0.82;
-      const x2 = cx + Math.cos(ang) * R2 * 0.7, y2 = cy + Math.sin(ang) * R2 * 0.7;
-      o += `<g class="c-key" data-pc="${pc}" data-m="0"><circle cx="${x1}" cy="${y1}" r="26" fill="${selMaj ? '#ffb547' : near ? '#3a2f22' : '#2c2621'}" stroke="#3a322b"/><text x="${x1}" y="${y1 + 6}" text-anchor="middle" font-size="17" font-weight="800" fill="${selMaj ? '#2a1a00' : '#f1e9df'}">${keyName(pc)}</text></g>`;
-      o += `<g class="c-key" data-pc="${rel}" data-m="1"><circle cx="${x2}" cy="${y2}" r="20" fill="${selMin ? '#46d1c0' : '#231e1a'}" stroke="#3a322b"/><text x="${x2}" y="${y2 + 5}" text-anchor="middle" font-size="13" font-weight="700" fill="${selMin ? '#062421' : '#a89a8b'}">${keyName(rel, true)}m</text></g>`;
+      const x1 = cx + Math.cos(a) * R1 * 0.82, y1 = cy + Math.sin(a) * R1 * 0.82;
+      const x2 = cx + Math.cos(a) * R2 * 0.7, y2 = cy + Math.sin(a) * R2 * 0.7;
+      const oDeg = outerDeg[i], iDeg = innerDeg[i];
+      const oTonic = !minor && i === k, iTonic = minor && i === k;
+      const oPlay = play && !playMinor && play.root === pc, iPlay = play && playMinor && play.root === rel;
+      const oFill = oPlay ? '#7bd88f' : oTonic ? '#ffb547' : oDeg ? '#4a3a26' : '#2c2621';
+      const iFill = iPlay ? '#7bd88f' : iTonic ? '#46d1c0' : iDeg ? '#2f3a37' : '#231e1a';
+      const oInk = oPlay || oTonic ? '#1a1208' : oDeg ? '#fff3df' : '#8a7c6c';
+      const iInk = iPlay || iTonic ? '#062421' : iDeg ? '#e6fffb' : '#6f6458';
+      const iName = keyName(rel, true) + (iDeg && iDeg.includes('°') ? 'dim' : 'm');
+      o += `<g class="c-key" data-pc="${pc}" data-m="0"><circle cx="${x1}" cy="${y1}" r="26" fill="${oFill}" stroke="${oDeg ? '#ffb547' : '#3a322b'}" stroke-width="${oDeg ? 2 : 1}"/>
+        <text x="${x1}" y="${y1 + (oDeg ? 3 : 6)}" text-anchor="middle" font-size="17" font-weight="800" fill="${oInk}">${keyName(pc)}</text>
+        ${oDeg ? `<text x="${x1}" y="${y1 + 17}" text-anchor="middle" font-size="10" font-weight="800" fill="${oInk}" opacity="0.8">${oDeg}</text>` : ''}</g>`;
+      o += `<g class="c-key" data-pc="${rel}" data-m="1"><circle cx="${x2}" cy="${y2}" r="20" fill="${iFill}" stroke="${iDeg ? '#46d1c0' : '#3a322b'}" stroke-width="${iDeg ? 2 : 1}" ${iDeg && iDeg.includes('°') ? 'stroke-dasharray="3 3"' : ''}/>
+        <text x="${x2}" y="${y2 + (iDeg ? 2 : 5)}" text-anchor="middle" font-size="${iName.length > 4 ? 10 : 12}" font-weight="700" fill="${iInk}">${iName}</text>
+        ${iDeg ? `<text x="${x2}" y="${y2 + 13}" text-anchor="middle" font-size="9" font-weight="800" fill="${iInk}" opacity="0.8">${iDeg}</text>` : ''}</g>`;
     });
     $('cCircle').innerHTML = o + '</svg>';
   }
@@ -136,8 +159,9 @@ export function circleTab(body) {
     if (!b) return;
     const v = voicings(b.dataset.n)[0];
     if (v) strum(midiOf(v.frets));
+    drawCircle(b.dataset.n);
   };
-  function stopJam() { jam?.stop(); jam = null; body.querySelectorAll('[data-p]').forEach((x) => (x.textContent = '▶')); }
+  function stopJam() { jam?.stop(); jam = null; body.querySelectorAll('[data-p]').forEach((x) => (x.textContent = '▶')); if ($('cCircle')) drawCircle(); }
   $('cProg').onclick = (e) => {
     const b = e.target.closest('[data-p]');
     if (!b) return;
@@ -146,7 +170,10 @@ export function circleTab(body) {
     const p = PROGRESSIONS.filter((x) => !!x.minor === minor)[+b.dataset.p];
     const chords = p.degs.map((g) => (p.majorV && g === 4 ? d[4].name.replace(/m$/, '') : d[g].name).replace('dim', 'm7b5'));
     jam = createJam({ tempo: +$('cTempo').value, style: 'rock', prog: chords.map((chord) => ({ chord, bars: 1 })),
-      onBar: (i) => body.querySelectorAll('.prog-row')[+b.dataset.p]?.querySelectorAll('.muted').forEach((m) => (m.innerHTML = chords.map((c, k) => (k === i ? `<b style="color:var(--accent)">${c}</b>` : c)).join(' – '))) });
+      onBar: (i) => {
+        body.querySelectorAll('.prog-row')[+b.dataset.p]?.querySelectorAll('.muted').forEach((m) => (m.innerHTML = chords.map((c, k) => (k === i ? `<b style="color:var(--accent)">${c}</b>` : c)).join(' – ')));
+        drawCircle(chords[i]);
+      } });
     jam.start();
     b.textContent = '■';
   };
@@ -170,10 +197,13 @@ export function pentaTab(body) {
     <div class="card grid">
       <div class="row"><h2 id="pTitle"></h2></div>
       <div class="fb-wrap" id="pFb"></div>
-      <div class="row">
-        <select id="pPat" style="width:auto">${Object.entries(PATTERNS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('')}</select>
-        <button class="btn small" id="pMinus">−</button><b id="pTempo" class="tnum">80</b><span class="muted small">BPM</span><button class="btn small" id="pPlus">+</button>
-        <button class="btn primary" id="pPlay" style="min-width:140px">▶ Упражнение</button>
+      <label class="field">Упражнение
+        <select id="pPat">${Object.entries(PATTERNS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('')}</select></label>
+      <div class="row jam-tempo">
+        <span class="muted small">Темп</span>
+        <button class="btn small" id="pMinus">−</button><b id="pTempo" class="tnum">80</b><button class="btn small" id="pPlus">+</button><span class="muted small">BPM</span>
+        <span class="spacer"></span>
+        <button class="btn primary" id="pPlay" style="min-width:120px;min-height:48px">▶ Играть</button>
       </div>
       <p class="muted small" id="pHint">Оранжевые — тоника. Включите упражнение: приложение играет ноты позиции по очереди под щелчок метронома, а вы повторяете. Когда чисто — добавьте 5 BPM.</p>
     </div>
@@ -200,13 +230,19 @@ export function pentaTab(body) {
         marks.push({ s: n.s, f: n.f, r: isActive ? 15 : 11, color: isActive ? '#7bd88f' : n.root ? '#e8590c' : '#ffb547', label: isActive ? noteName(n.midi) : posN === 0 ? '' : noteName(n.midi) });
       });
     });
+    // серые ноты других позиций — снизу, выбранная позиция — поверх (иначе подписи закрываются)
+    marks.sort((a, b) => (a.color === '#3a322b' ? 0 : 1) - (b.color === '#3a322b' ? 0 : 1));
     const maxF = Math.min(17, Math.max(...ps.flatMap((p) => p.notes.map((n) => n.f))) + 1);
     const act = active >= 0 ? [seq[active].s] : [];
-    $('pFb').innerHTML = fretboardSVG({ tuning: tuning(), frets: Math.max(12, maxF), marks, activeStrings: act, activeColor: '#7bd88f' });
     const p = ps.find((x) => x.n === posN);
+    // выбранная позиция — крупным планом (только её лады), «Все» — весь гриф с прокруткой
+    $('pFb').classList.toggle('wide-fb', !p);
+    $('pFb').innerHTML = p
+      ? fretboardSVG({ tuning: tuning(), startFret: Math.max(0, p.from - 1), frets: p.to + 1, marks, activeStrings: act, activeColor: '#7bd88f' })
+      : fretboardSVG({ tuning: tuning(), frets: Math.max(12, maxF), marks, activeStrings: act, activeColor: '#7bd88f' });
     $('pTitle').textContent = `${key} ${minor ? 'минорная' : 'мажорная'} пентатоника${p ? ` · позиция ${p.n} (лады ${p.from}–${p.to})` : ' · все позиции'}`;
   }
-  function stop() { clearInterval(timer); timer = null; $('pPlay').textContent = '▶ Упражнение'; draw(); }
+  function stop() { clearInterval(timer); timer = null; $('pPlay').textContent = '▶ Играть'; draw(); }
   function play() {
     if (timer) return stop();
     const ps = positions();
@@ -260,23 +296,33 @@ const SCALE_STEPS = { blues: [0, 3, 5, 6, 7, 10], minorPent: [0, 3, 5, 7, 10], d
 export function jamTab(body) {
   let jamId = 'blues', key = 'A', tempo = JAMS.blues.tempo, inst = 'guitar', jam = null, curChord = null;
   body.innerHTML = `
-    <div class="card grid">
-      <div class="chips" id="jStyle">${Object.entries(JAMS).map(([k, j]) => `<button class="chip ${k === jamId ? 'on' : ''}" data-j="${k}">${j.name}</button>`).join('')}</div>
-      <div class="muted small">Тональность</div>${keyChips('jKey', key)}
-      <div class="row">
-        <button class="btn small" id="jMinus">−</button><b class="tnum" id="jTempo">${tempo}</b><span class="muted small">BPM</span><button class="btn small" id="jPlus">+</button>
-        <select id="jInst" style="width:auto"><option value="guitar">Гриф гитары</option><option value="bass">Гриф баса</option></select>
-        <button class="btn primary" id="jPlay" style="min-width:150px;min-height:52px">▶ Джем</button>
-      </div>
-    </div>
-    <div class="card grid stage">
-      <div class="stage-top">
-        <div class="chord-now" id="jChord">—</div>
-        <div class="stage-meta"><div class="bar-of" id="jBar">Такт — из —</div><div class="chord-next">Дальше: <b id="jNext">—</b></div></div>
+    <div class="card jam-now">
+      <div class="jam-head">
+        <div class="jam-chord">
+          <div class="chord-now" id="jChord">—</div>
+          <div><div class="bar-of" id="jBar">Такт — из —</div><div class="chord-next">Дальше: <b id="jNext">—</b></div></div>
+        </div>
+        <button class="btn primary jam-play" id="jPlay">▶</button>
       </div>
       <div class="beat-circles" id="jBeats">${[1, 2, 3, 4].map((n) => `<i>${n}</i>`).join('')}</div>
-      <div class="fb-wrap" id="jFb"></div>
       <div class="chord-strip" id="jStrip"></div>
+    </div>
+    <div class="card grid">
+      <label class="field">Стиль
+        <select id="jStyle">${Object.entries(JAMS).map(([k, j]) => `<option value="${k}" ${k === jamId ? 'selected' : ''}>${j.name}</option>`).join('')}</select>
+      </label>
+      <div class="muted small">Тональность</div>${keyChips('jKey', key)}
+      <div class="row jam-tempo">
+        <span class="muted small">Темп</span>
+        <button class="btn small" id="jMinus">−</button><b class="tnum" id="jTempo">${tempo}</b><button class="btn small" id="jPlus">+</button>
+        <span class="muted small">BPM</span>
+      </div>
+    </div>
+    <div class="card grid">
+      <div class="row"><h3>Что играть сейчас</h3><span class="spacer"></span>
+        <select id="jInst" style="width:auto"><option value="guitar">Гитара</option><option value="bass">Бас</option></select></div>
+      <div class="fb-wrap jam-fb" id="jFb"></div>
+      <div class="jam-legend small"><span><i style="background:#e8590c"></i>тоника</span><span><i style="background:#7bd88f"></i>ноты аккорда</span><span><i style="background:#6f6458"></i>гамма</span><span id="jBlueLeg"><i style="background:#b48cff"></i>блюзовая нота</span></div>
     </div>
     <div class="card grid"><h3>Упражнения</h3><ol class="muted small" id="jTips" style="margin:0;padding-left:18px;line-height:1.6"></ol></div>`;
   const $ = (id) => body.querySelector('#' + id);
@@ -294,6 +340,7 @@ export function jamTab(body) {
     // «блюзовая нота» — фиолетовая
     if (j.scale === 'blues') marks.forEach((m) => { const pc = (t[m.s - 1] + m.f) % 12; if (pc === (kRoot + 6) % 12) m.color = '#b48cff'; });
     $('jFb').innerHTML = fretboardSVG({ tuning: t, frets: 15, marks });
+    $('jBlueLeg').hidden = j.scale !== 'blues';
   }
   function drawStrip(active = -1) {
     const bars = prog().flatMap((p) => Array(p.bars).fill(p.chord));
@@ -310,7 +357,7 @@ export function jamTab(body) {
     drawFb(curChord);
     drawStrip();
   }
-  function stop() { jam?.stop(); jam = null; $('jPlay').textContent = '▶ Джем'; }
+  function stop() { jam?.stop(); jam = null; $('jPlay').textContent = '▶'; $('jPlay').classList.remove('on'); }
   function start() {
     if (jam) return stop();
     jam = createJam({ tempo, style: JAMS[jamId].style, prog: prog(),
@@ -323,9 +370,10 @@ export function jamTab(body) {
       },
       onBeat: (b) => body.querySelectorAll('#jBeats i').forEach((x, k) => { x.classList.toggle('on', k === b); x.classList.toggle('past', k < b); }) });
     jam.start();
-    $('jPlay').textContent = '■ Стоп';
+    $('jPlay').textContent = '■';
+    $('jPlay').classList.add('on');
   }
-  onChips($('jStyle'), 'j', (j) => { jamId = j; tempo = JAMS[j].tempo; $('jTempo').textContent = tempo; reset(); });
+  $('jStyle').onchange = (e) => { jamId = e.target.value; tempo = JAMS[jamId].tempo; $('jTempo').textContent = tempo; reset(); };
   onChips($('jKey'), 'k', (k) => { key = k; reset(); });
   const setT = (v) => { tempo = Math.max(50, Math.min(200, v)); $('jTempo').textContent = tempo; jam?.setTempo(tempo); };
   $('jMinus').onclick = () => setT(tempo - 5);
