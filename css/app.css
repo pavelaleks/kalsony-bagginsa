@@ -879,3 +879,13 @@ body.score-full-on { overflow: hidden; }
 /* барабанщику аккорды не нужны — место отдаём установке */
 .player.is-drum .chord-now, .player.is-drum .chord-next, .player.is-drum .chord-diag, .player.is-drum .chord-strip { display: none; }
 .player.is-drum .stage-top { grid-template-areas: "meta" !important; grid-template-columns: 1fr !important; }
+/* палочка / стрелка ноги — только в момент удара */
+.kp-stick { display: none; pointer-events: none; }
+.kp.on .kp-stick { display: inline; }
+.kp-stick line { stroke: #fff; stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 0 2px #000) drop-shadow(0 1px 3px #000); }
+.kp-stick circle { fill: #fff; stroke: #000; stroke-width: 1.5; }
+.kp-foot path { fill: #fff; stroke: #000; stroke-width: 1.5; }
+.kp.on .kp-stick:not(.kp-foot) { transform-box: fill-box; transform-origin: 100% 0%; animation: kp-strike 0.14s ease-out; }
+.kp.on .kp-foot { transform-box: fill-box; transform-origin: 50% 100%; animation: kp-press 0.14s ease-out; }
+@keyframes kp-strike { from { transform: rotate(-28deg); } to { transform: rotate(0); } }
+@keyframes kp-press { from { transform: translateY(-8px); } to { transform: translateY(0); } }

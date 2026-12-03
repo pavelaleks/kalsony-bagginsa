@@ -385,6 +385,10 @@ export function micErrorText(err) {
 // ---------- Нарисованная барабанная установка (вид с места барабанщика) ----------
 // Части: data-p = id пэда (crash, ride, hh, tom1, tom2, floor, snare, kick) + hhp — педаль хай-хэта.
 export const KIT_NAMES = { kick: 'Бочка', snare: 'Малый', hh: 'Хай-хэт', hhp: 'Педаль хэта', crash: 'Крэш', ride: 'Райд', tom1: 'Том 1', tom2: 'Том 2', floor: 'Напольный' };
+// палочка, бьющая в точку (x, y): видна только в момент удара
+const kitStick = (x, y) => `<g class="kp-stick"><line x1="${x + 40}" y1="${y - 46}" x2="${x + 3}" y2="${y - 4}"/><circle cx="${x + 3}" cy="${y - 4}" r="5"/></g>`;
+// стрелка «нажми ногой» над педалью
+const kitFoot = (x, y) => `<g class="kp-stick kp-foot"><path d="M${x - 9},${y - 22} L${x + 9},${y - 22} L${x},${y - 6} Z"/></g>`;
 export function drumKitSVG() {
   // барабан: корпус + пластик сверху; тарелка: тонкий эллипс с «куполом»
   const drum = (p, cx, cy, rx, ry, h, label, ly = cy + h + ry + 16) => `
@@ -392,6 +396,7 @@ export function drumKitSVG() {
       <path class="kp-shell" d="M${cx - rx},${cy} L${cx - rx},${cy + h} A${rx},${ry} 0 0 0 ${cx + rx},${cy + h} L${cx + rx},${cy} Z"/>
       <ellipse class="kp-head" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>
       <text x="${cx}" y="${ly}">${label}</text>
+      ${p === 'kick' ? '' : kitStick(cx, cy)}
     </g>`;
   const cym = (p, cx, cy, rx, tilt, label, stand, ly = cy - 16) => `
     <g class="kp kp-cym" data-p="${p}">
@@ -401,6 +406,7 @@ export function drumKitSVG() {
         <ellipse class="kp-bell" cx="${cx}" cy="${cy - 2}" rx="${rx * 0.2}" ry="${rx * 0.08}"/>
       </g>
       <text x="${cx}" y="${ly}">${label}</text>
+      ${kitStick(cx + rx * 0.45, cy + (tilt > 0 ? 1 : -1) * rx * 0.08)}
     </g>`;
   return `<svg class="kit-svg" viewBox="0 0 420 300" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Барабанная установка">
     ${cym('crash', 120, 46, 58, -10, 'Крэш', 150)}
@@ -410,10 +416,11 @@ export function drumKitSVG() {
       <ellipse class="kp-plate" cx="44" cy="124" rx="38" ry="6"/>
       <ellipse class="kp-plate" cx="44" cy="134" rx="38" ry="6"/>
       <text x="44" y="108">Хай-хэт</text><text class="kp-open" x="44" y="94">откр.</text>
+      ${kitStick(56, 122)}
     </g>
-    <g class="kp kp-pedal" data-p="hhp"><rect x="30" y="262" width="30" height="14" rx="4"/><text x="45" y="294">педаль</text></g>
+    <g class="kp kp-pedal" data-p="hhp"><rect x="30" y="262" width="30" height="14" rx="4"/><text x="45" y="294">педаль</text>${kitFoot(45, 262)}</g>
     ${drum('kick', 210, 168, 70, 22, 70, 'Бочка', 290)}
-    <g class="kp kp-pedal" data-p="kick" aria-hidden="true"><rect x="196" y="262" width="30" height="14" rx="4"/></g>
+    <g class="kp kp-pedal" data-p="kick" aria-hidden="true"><rect x="196" y="262" width="30" height="14" rx="4"/>${kitFoot(211, 262)}</g>
     ${drum('tom1', 165, 116, 30, 11, 28, 'Том 1', 104 - 8)}
     ${drum('tom2', 256, 116, 32, 12, 30, 'Том 2', 104 - 8)}
     ${drum('snare', 105, 190, 40, 13, 24, 'Малый')}
