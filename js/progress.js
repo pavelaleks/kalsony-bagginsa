@@ -73,6 +73,7 @@ export function renderProgress(view) {
     </div>
     <div class="card grid" style="margin-top:14px">
       <h2>Резервная копия</h2>
+      <p class="muted small">Версия приложения: <b>${esc((document.querySelector('script[type=module]')?.src.match(/v=([\w]+)/) || [])[1] || 'dev')}</b> — если у кого-то не так, как у всех, сравните версии и перезапустите приложение.</p>
       <p class="muted small">Сейчас данные хранятся на этом устройстве. Сохраните файл и перешлите в общий чат или перенесите на другое устройство.</p>
       <div class="row">
         <button class="btn" id="exp">Сохранить прогресс (.json)</button>

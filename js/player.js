@@ -80,6 +80,7 @@ export function renderPlayer(view, song, onMeta = null) {
         <div class="muted small">${esc(song.artist || '')}${song.demo ? ' · <span style="color:var(--accent)">учебная аранжировка</span>' : ''}</div>
       </div>
       <div class="spacer"></div>
+      <button class="btn small lyr-toggle" id="lyrToggle" hidden title="Показать/скрыть слова">🎤</button>
       <div class="tabs" id="viewSeg">
         <button data-v="focus">Фокус</button><button data-v="score">Табы</button><button data-v="both" class="hide-m">Оба</button>
       </div>
@@ -105,6 +106,7 @@ export function renderPlayer(view, song, onMeta = null) {
         <div class="chord-diag" id="chordDiag"></div>
       </div>
       <div class="step-big" id="stepBig" hidden></div>
+      <div class="lyrics" id="lyrics" hidden></div>
       <div class="who-now" id="whoNow" hidden></div>
       <div class="beats-row"><div class="beat-circles" id="beatCircles"></div><button class="btn small ghost" id="neckToggle" title="Повернуть гриф">⇅ Гриф</button></div>
       <div class="viz" id="viz"></div>
@@ -408,6 +410,7 @@ export function renderPlayer(view, song, onMeta = null) {
     }
     sections.forEach((s, i) => (s.end = i + 1 < sections.length ? sections[i + 1].start : bars[bars.length - 1].end));
     buildChords(cache);
+    buildLyrics(cache);
     // склеиваем повторы подряд для ленты аккордов
     timeline = trackTimeline(viewTrack);
     renderSections();
@@ -483,6 +486,78 @@ export function renderPlayer(view, song, onMeta = null) {
   function pickChords() {} // аккорды общие для всех партий, пересчитывать при смене дорожки не нужно
 
   // Форма аккорда для показа: по нотам таба, иначе из библиотеки. Заготовки Songsterr (showDiagram=false) не используем.
+  // ---------- Слова песни (караоке по вокальной дорожке из таба) ----------
+  let lyricLines = []; // [{start, end, words:[{tick, text}]}]
+  let lyrOn = localStorage.getItem('kb-lyrics') !== 'off';
+  let lastLyrKey = '';
+  function buildLyrics(cache) {
+    lyricLines = [];
+    // вокальная дорожка с наибольшим количеством слов
+    let best = null;
+    score.tracks.forEach((t) => {
+      const words = [];
+      for (const m of cache.masterBars) {
+        const bar = t.staves[0]?.bars[m.masterBar.index];
+        bar?.voices.forEach((v) => v.beats.forEach((b) => {
+          const txt = (b.lyrics || []).filter((x) => x && x.trim()).join(' ').trim();
+          if (txt) words.push({ tick: m.start + b.playbackStart, dur: b.playbackDuration, text: txt });
+        }));
+      }
+      if (words.length && (!best || words.length > best.length)) best = words;
+    });
+    if (!best) return;
+    best.sort((a, b) => a.tick - b.tick);
+    // строки: новая строка после паузы длиннее половинной или когда набралось ~7 слов
+    let line = null;
+    for (const w of best) {
+      const gap = line ? w.tick - (line.words[line.words.length - 1].tick + line.words[line.words.length - 1].dur) : Infinity;
+      if (!line || gap > TPQ * 1.5 || line.words.length >= 9) {
+        line = { start: w.tick, end: w.tick + w.dur, words: [] };
+        lyricLines.push(line);
+      }
+      line.words.push(w);
+      line.end = w.tick + w.dur;
+    }
+    $('lyrToggle').hidden = false;
+    $('lyrToggle').classList.toggle('on', lyrOn);
+    $('lyrics').hidden = !lyrOn;
+    $('stage').classList.toggle('has-lyrics', lyrOn);
+  }
+  // слог «при-» + «вет» склеиваем без пробела
+  const joinWords = (ws, cur) => ws.map((w, i) => {
+    const glue = /-$/.test(w.text);
+    const t = esc(w.text.replace(/-$/, ''));
+    const cls = cur == null ? '' : i < cur ? 'sung' : i === cur ? 'now' : '';
+    return `<span class="${cls}">${t}</span>${glue ? '' : ' '}`;
+  }).join('');
+  function drawLyrics(tick) {
+    if (!lyrOn || !lyricLines.length) return;
+    // текущая строка: та, что звучит, или ближайшая следующая (показываем заранее)
+    let li = lyricLines.findIndex((l) => tick < l.end + TPQ / 2);
+    if (li < 0) li = lyricLines.length - 1;
+    const line = lyricLines[li];
+    let cur = -1;
+    line.words.forEach((w, i) => { if (tick + 40 >= w.tick) cur = i; });
+    const before = tick < line.start - TPQ * 4; // до строки ещё далеко — проигрыш
+    const key = li + ':' + cur + ':' + before;
+    if (key === lastLyrKey) return;
+    lastLyrKey = key;
+    const next = lyricLines[li + 1];
+    const barOfTick = (t) => (bars.find((b) => t >= b.start && t < b.end) || bars[0])?.scoreBar;
+    $('lyrics').innerHTML = before
+      ? `<div class="lyr-wait">♪ проигрыш — слова с такта ${barOfTick(line.start)}</div><div class="lyr-next">${joinWords(line.words)}</div>`
+      : `<div class="lyr-line">${joinWords(line.words, cur)}</div>${next ? `<div class="lyr-next">${joinWords(next.words)}</div>` : ''}`;
+  }
+  $('lyrToggle').addEventListener('click', () => {
+    lyrOn = !lyrOn;
+    localStorage.setItem('kb-lyrics', lyrOn ? 'on' : 'off');
+    $('lyrToggle').classList.toggle('on', lyrOn);
+    $('lyrics').hidden = !lyrOn;
+    $('stage').classList.toggle('has-lyrics', lyrOn);
+    lastLyrKey = '';
+    draw(true);
+  });
+
   function chordShape(ev) {
     if (!ev) return null;
     // полная форма из таба (если в нём звучит настоящий аккорд хотя бы на 4 струнах)
@@ -561,6 +636,7 @@ export function renderPlayer(view, song, onMeta = null) {
       currentBeatIdx = active;
       renderViz(ti, active, chordEvents[ci]);
     }
+    drawLyrics(tick);
     drawRibbon(tick);
   }
   function renderViz(ti, active, chordEv) {
@@ -1031,6 +1107,11 @@ export function renderPlayer(view, song, onMeta = null) {
   // Звук включаем прямо в нажатии ▶: браузеры (особенно iPhone) дают запустить звук только из жеста пользователя
   function playPauseWithSound() {
     try { api.player?.output?.activate?.(); } catch {}
+    // iPhone: один раз напомним про переключатель «Без звука» сбоку
+    if (/iPhone|iPad/.test(navigator.userAgent) && !localStorage.getItem('kb-ios-tip')) {
+      localStorage.setItem('kb-ios-tip', '1');
+      toast('Нет звука? Выключите беззвучный режим (переключатель сбоку iPhone) и прибавьте громкость');
+    }
     const wasPlaying = pos.playing;
     api.playPause();
     if (!wasPlaying) {
