@@ -1,17 +1,23 @@
 // Учёба: гриф и лады, тренажёр нот, аккорды, «минута смены аккордов», бас.
 import { getState, save, addMinutes, toast, esc } from './store.js';
+import { voicingsTab, circleTab, pentaTab, jamTab, riffsTab } from './learn-pro.js';
 import { TUNINGS, SCALES, CHORDS, NOTE_NAMES, NOTE_RU, noteName, fretboardSVG, chordDiagramSVG, chordMidis, strum, pluck, nameToPc, findChord } from './music.js';
 
 const TABS = [
+  ['riffs', '🎸 Риффы'],
+  ['jam', '🎷 Джем: блюз и джаз'],
+  ['penta', 'Пентатоника'],
+  ['voicings', 'Аккорды по грифу'],
+  ['circle', 'Круг квинт'],
+  ['chords', 'Основные аккорды'],
+  ['changes', 'Смена аккордов'],
   ['fretboard', 'Гриф и лады'],
   ['quiz', 'Тренажёр нот'],
-  ['chords', 'Аккорды'],
-  ['changes', 'Смена аккордов'],
   ['bass', 'Басовые ходы'],
 ];
 
 export function renderLearn(view, tab = 'fretboard') {
-  if (!TABS.some(([id]) => id === tab)) tab = 'fretboard';
+  if (!TABS.some(([id]) => id === tab)) tab = 'riffs';
   view.innerHTML = `
     <div class="page-head">
       <div><h1>Учёба</h1><p class="muted">Короткие ежедневные упражнения — 5–10 минут в день дают больше, чем час раз в неделю.</p></div>
@@ -23,7 +29,8 @@ export function renderLearn(view, tab = 'fretboard') {
     if (t) location.hash = '#/learn/' + t;
   };
   const body = view.querySelector('#learnBody');
-  const fn = { fretboard, quiz, chords, changes, bass }[tab];
+  const fn = { fretboard, quiz, chords, changes, bass, voicings: voicingsTab, circle: circleTab, penta: pentaTab, jam: jamTab, riffs: riffsTab }[tab];
+  view.querySelector(`#learnTabs [data-t="${tab}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
   return fn(body) || null;
 }
 

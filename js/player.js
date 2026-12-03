@@ -4,8 +4,11 @@ import { recs, ROLES, songState, getState, save, addMinutes, toast, esc, READINE
 import { fretboardSVG, fretboardVerticalSVG, chordDiagramSVG, pianoSVG, findChord, detectChord, noteName, DRUM_PADS, drumPadFor } from './music.js';
 
 const TPQ = 960; // тиков на четверть
+const AUDIO_BUFFER_MS = 800;
 const ROLE_COLOR = { rhythm: '#ffb547', lead: '#ff7a45', bass: '#46d1c0', drums: '#b48cff', keys: '#6fa8ff', vocals: '#ff8fc7' };
-const isMobile = () => matchMedia('(max-width: 820px)').matches;
+// телефон: узкий экран или телефон боком (низкий экран)
+const isMobile = () => matchMedia('(max-width: 820px), (max-height: 500px) and (orientation: landscape)').matches;
+const isPortraitPhone = () => matchMedia('(max-width: 820px) and (orientation: portrait)').matches;
 const fmt = (ms) => {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -49,8 +52,8 @@ export function renderPlayer(view, song, onMeta = null) {
   view.innerHTML = `
   <div class="player" data-view="${viewMode}">
     <div class="player-head">
-      <a class="btn ghost small back" href="#/songs">← Песни</a>
-      <div>
+      <a class="btn ghost small back" href="#/songs" aria-label="К списку песен">←<span class="back-lbl"> Песни</span></a>
+      <div class="ttl">
         <h1>${esc(song.title)}</h1>
         <div class="muted small">${esc(song.artist || '')}${song.demo ? ' · <span style="color:var(--accent)">учебная аранжировка</span>' : ''}</div>
       </div>
@@ -94,6 +97,11 @@ export function renderPlayer(view, song, onMeta = null) {
 
     <aside class="side">
       <div class="card">
+        <div class="row" style="margin-bottom:8px"><h3>Скорость</h3><span class="spacer"></span><span class="muted small">тон не меняется</span></div>
+        <div class="chips speed-presets" id="speedPresets" style="margin-bottom:12px">
+          <button class="chip" data-sp="50">🐢 50%</button><button class="chip" data-sp="75">75%</button><button class="chip" data-sp="100">100%</button>
+          <button class="chip" data-sp="slow" title="Зациклить текущую часть и разгонять с 50% до 100%">Учить медленно</button>
+        </div>
         <div class="row" style="margin-bottom:8px"><h3>Части песни</h3><span class="spacer"></span><span class="muted small">тап — перейти, ещё тап — зациклить</span></div>
         <div class="sections" id="sections"></div>
       </div>
@@ -134,13 +142,13 @@ export function renderPlayer(view, song, onMeta = null) {
     <button class="btn primary play" id="btnPlay" disabled title="Играть / пауза (пробел)">▶</button>
     <div class="time tnum" id="time">0:00 / 0:00</div>
     <div class="speed">
-      <button class="btn small" id="spMinus">−</button>
+      <button class="btn small" id="spMinus" aria-label="Медленнее">−</button>
       <input type="range" id="speed" min="25" max="125" step="5" value="100" aria-label="Скорость"/>
-      <button class="btn small" id="spPlus">+</button>
+      <button class="btn small" id="spPlus" aria-label="Быстрее">+</button>
       <b class="tnum" id="speedVal">100%</b>
     </div>
     <button class="btn small" id="btnLoop" title="Повтор">🔁<span class="hide-m"> Повтор</span></button>
-    <button class="btn small" id="btnTrainer" title="Тренажёр: постепенно разгоняет темп">🪜 Разгон</button>
+    <button class="btn small" id="btnTrainer" title="Тренажёр: постепенно разгоняет темп">🪜<span class="hide-m"> Разгон</span></button>
     <button class="btn small" id="btnRec" title="Записать себя поверх минуса">⏺<span class="hide-m"> Запись</span></button>
     <span class="trainer-badge" id="trainerInfo"></span>
     <button class="btn small hide-m" id="btnMetro" title="Метроном">Метроном</button>
@@ -157,6 +165,8 @@ export function renderPlayer(view, song, onMeta = null) {
     display: { scale: isMobile() ? 0.78 : 0.95, layoutMode: 'page' },
     player: {
       playerMode: 'EnabledSynthesizer',
+      outputMode: 'WebAudioAudioWorklets',
+      bufferTimeInMilliseconds: AUDIO_BUFFER_MS, // запас против провалов звука на слабых телефонах
       soundFont: 'vendor/alphatab/soundfont/sonivox.sf2',
       scrollElement: wrap,
       enableCursor: true,
@@ -220,11 +230,29 @@ export function renderPlayer(view, song, onMeta = null) {
     if (!score) return false;
     const st0 = score.tracks[viewTrack].staves[0];
     if (st0.isPercussion || !st0.tuning?.length || ['keys', 'vocals'].includes(roles[viewTrack])) return false;
-    return neckMode === 'v' || (neckMode === 'auto' && isMobile() && playerEl.dataset.view === 'focus');
+    return neckMode === 'v' || (neckMode === 'auto' && isPortraitPhone() && playerEl.dataset.view === 'focus');
   }
   function updStageLayout() {
     $('stage').classList.toggle('vertical', isVertical());
+    fitStage();
   }
+  // Телефон: сцена («Фокус») или окно нот («Табы») занимают ровно экран до панели транспорта,
+  // чтобы при игре ничего не надо было прокручивать. Остальное (части, микшер, заметки) — ниже по странице.
+  let fitH = 0;
+  function fitStage() {
+    if (destroyed) return;
+    const on = isMobile() && (viewMode === 'focus' || viewMode === 'score');
+    playerEl.classList.toggle('fit', on);
+    if (!on) { fitH = 0; playerEl.style.removeProperty('--fit-h'); return; }
+    const target = viewMode === 'score' ? wrap : $('stage');
+    const top = target.getBoundingClientRect().top + window.scrollY;
+    const bottom = $('transport').getBoundingClientRect().top; // панель закреплена внизу экрана
+    const h = Math.max(viewMode === 'score' ? 120 : 200, Math.round(bottom - top - 8));
+    if (h === fitH) return;
+    fitH = h;
+    playerEl.style.setProperty('--fit-h', h + 'px');
+  }
+  const fitObserver = 'ResizeObserver' in window ? new ResizeObserver(() => requestAnimationFrame(fitStage)) : null;
 
   api.scoreLoaded.on((s) => {
     score = s;
@@ -279,9 +307,11 @@ export function renderPlayer(view, song, onMeta = null) {
     buildTimeline();
     updStageLayout();
     draw(true);
+    if (!startApplied) { startApplied = true; applyStart(); }
   });
   api.playerStateChanged.on((e) => {
     pos.playing = e.state === 1;
+    if (!pos.playing) saveLast();
     pos.playing ? requestWake() : releaseWake();
     onRecPlayerState(pos.playing);
     $('btnPlay').textContent = pos.playing ? '❚❚' : '▶';
@@ -459,7 +489,10 @@ export function renderPlayer(view, song, onMeta = null) {
       lastChordIdx = ci;
       const cur = chordEvents[ci];
       const nxt = chordEvents.slice(ci + 1).find((e) => e.name !== cur?.name);
-      $('chordNow').textContent = cur?.name || (chordEvents.length ? '—' : '·');
+      const cname = cur?.name || (chordEvents.length ? '—' : '·');
+      $('chordNow').textContent = cname;
+      // длинные названия (Dadd9/F#) уменьшаем, чтобы влезали в ширину телефона
+      $('chordNow').style.setProperty('--k', cname.length <= 3 ? 1 : cname.length <= 5 ? 0.78 : cname.length <= 7 ? 0.62 : 0.52);
       $('chordNext').textContent = nxt?.name || '—';
       const shape = chordShape(cur);
       $('chordDiag').innerHTML = shape && roles[viewTrack] !== 'drums' ? chordDiagramSVG(shape, { size: isMobile() ? 0.62 : 0.75, color: ROLE_COLOR[roles[viewTrack]] }) : '';
@@ -468,7 +501,15 @@ export function renderPlayer(view, song, onMeta = null) {
         b.classList.toggle('past', i < ci);
       });
       const onBtn = view.querySelector('#chordStrip button.on');
-      if (onBtn && pos.playing) onBtn.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+      if (onBtn && pos.playing) {
+        // прокручиваем только саму ленту аккордов (scrollIntoView дёргал бы всю страницу)
+        const strip = $('chordStrip');
+        strip.scrollTo({
+          left: onBtn.offsetLeft - strip.offsetLeft - (strip.clientWidth - onBtn.offsetWidth) / 2,
+          top: onBtn.offsetTop - strip.offsetTop - (strip.clientHeight - onBtn.offsetHeight) / 2,
+          behavior: 'smooth',
+        });
+      }
     }
     // гриф / пэды / клавиши
     const ti = findIdx(timeline, tick + 20);
@@ -531,7 +572,12 @@ export function renderPlayer(view, song, onMeta = null) {
 
   // бегущая лента (как в видео-уроках): неподвижная линия, ноты едут справа налево
   const ribbon = $('ribbon');
+  let lastRibbonAt = 0;
   function drawRibbon(tick) {
+    // на телефонах ~30 кадров/с: экономим процессор для звука
+    const nowT = performance.now();
+    if (pos.playing && isMobile() && nowT - lastRibbonAt < 33) return;
+    lastRibbonAt = nowT;
     if (!score || !ribbon.isConnected || ribbon.offsetParent === null) return;
     const dpr = window.devicePixelRatio || 1;
     const w = ribbon.clientWidth;
@@ -640,7 +686,7 @@ export function renderPlayer(view, song, onMeta = null) {
     raf = requestAnimationFrame(step);
   }
   window.addEventListener('resize', onResize);
-  function onResize() { draw(true); }
+  function onResize() { updStageLayout(); draw(true); }
 
   // ---------- части, аккорды, микшер ----------
   function renderSections(tick = curTick()) {
@@ -735,6 +781,48 @@ export function renderPlayer(view, song, onMeta = null) {
     }
   });
   let pendingRestore = null;
+  let startApplied = false;
+  // Сразу к делу: «Учить рифф» (петля на риффе, 60%) или «Продолжить» (то же место и скорость)
+  function loopBars(from, to) {
+    const a = bars.find((b) => b.scoreBar === from), z = [...bars].reverse().find((b) => b.scoreBar === to);
+    if (!a || !z) return false;
+    const r = new alphaTab.synth.PlaybackRange();
+    r.startTick = a.start; r.endTick = z.end;
+    api.playbackRange = r;
+    api.isLooping = true;
+    $('btnLoop').classList.add('on');
+    api.tickPosition = a.start;
+    pos.tick = a.start;
+    return true;
+  }
+  function applyStart() {
+    const riff = song.riff;
+    if (song.startMode === 'riff' && riff) {
+      if (score.tracks[riff.track] && riff.track !== viewTrack) setViewTrack(riff.track);
+      setTimeout(() => {
+        if (loopBars(riff.from, riff.to)) {
+          setSpeed(60);
+          toast(`Рифф: такты ${riff.from}–${riff.to} по кругу на 60%. Нажмите «Учить медленно» или «Разгон».`);
+          draw(true);
+        }
+      }, 300);
+    } else if (song.startMode === 'resume') {
+      const last = getLast();
+      if (last?.id === song.id) {
+        if (last.speed) setSpeed(last.speed);
+        if (last.tick) { api.tickPosition = last.tick; pos.tick = last.tick; }
+        toast('Продолжаем с того же места');
+        draw(true);
+      }
+    }
+  }
+  const getLast = () => { try { return JSON.parse(localStorage.getItem('kb-last') || 'null'); } catch { return null; } };
+  function saveLast() {
+    if (!score) return;
+    try {
+      localStorage.setItem('kb-last', JSON.stringify({ id: song.id, title: song.title, artist: song.artist || '', member: me, track: score.tracks[viewTrack]?.name || '', tick: Math.round(pos.tick), bar: bars.find((b) => pos.tick >= b.start && pos.tick < b.end)?.scoreBar || 1, speed: Math.round(api.playbackSpeed * 100), at: Date.now() }));
+    } catch {}
+  }
   function setViewTrack(i) {
     viewTrack = i;
     buildMixer();
@@ -809,7 +897,9 @@ export function renderPlayer(view, song, onMeta = null) {
   }
   // номер такта в партитуре (как в составе группы и в Songsterr) с небольшим упреждением
   function curBarAhead() {
-    const t = curTick() + TPQ / 4; // запас, чтобы первая нота моего такта уже не звучала
+    // синтезатор готовит звук заранее (буфер), поэтому глушим с упреждением на длину буфера
+    const ahead = ((AUDIO_BUFFER_MS + 150) / 1000) * (pos.tempo / 60) * TPQ;
+    const t = curTick() + ahead;
     const b = bars.find((x) => t >= x.start && t < x.end) || bars[0];
     return b ? b.scoreBar : 1;
   }
@@ -886,6 +976,18 @@ export function renderPlayer(view, song, onMeta = null) {
 
   // ---------- транспорт ----------
   $('btnPlay').addEventListener('click', () => api.playPause());
+  // Руки заняты инструментом: на телефоне тап по любому свободному месту сцены — играть / пауза.
+  // Это прямой жест пользователя, поэтому звук стартует и на iOS.
+  $('stage').addEventListener('click', (e) => {
+    if (!isMobile() || $('btnPlay').disabled) return;
+    if (e.target.closest('button, a, input, select, textarea, .chord-strip')) return;
+    const stage = $('stage');
+    stage.dataset.fx = pos.playing ? '❚❚' : '▶';
+    stage.classList.remove('tapfx');
+    void stage.offsetWidth; // перезапуск анимации
+    stage.classList.add('tapfx');
+    api.playPause();
+  });
   $('btnBack').addEventListener('click', () => { api.stop(); pos.tick = 0; draw(true); });
   const setSpeed = (pct) => {
     pct = Math.max(25, Math.min(125, pct));
@@ -894,6 +996,31 @@ export function renderPlayer(view, song, onMeta = null) {
     $('speedVal').textContent = pct + '%';
   };
   $('speed').addEventListener('input', (e) => setSpeed(+e.target.value));
+  $('speedVal').style.cursor = 'pointer';
+  $('speedVal').title = 'Нажмите: 50% → 75% → 100%';
+  $('speedVal').addEventListener('click', () => {
+    const v = +$('speed').value;
+    setSpeed(v < 75 ? 75 : v < 100 ? 100 : 50);
+  });
+  $('speedPresets').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sp]');
+    if (!b) return;
+    if (b.dataset.sp !== 'slow') return setSpeed(+b.dataset.sp);
+    // «Учить медленно»: зацикливаем текущую часть и разгоняем 50 → 100 %
+    const tick = curTick();
+    const i = sections.findIndex((x) => tick >= x.start && tick < x.end);
+    const sec = sections[i >= 0 ? i : 0];
+    if (sec) {
+      loopSection = sections.indexOf(sec);
+      const r = new alphaTab.synth.PlaybackRange();
+      r.startTick = sec.start; r.endTick = sec.end;
+      api.playbackRange = r;
+      api.tickPosition = sec.start;
+      renderSections();
+    }
+    trainer = null;
+    startTrainer(50);
+  });
   $('spMinus').addEventListener('click', () => setSpeed(+$('speed').value - 5));
   $('spPlus').addEventListener('click', () => setSpeed(+$('speed').value + 5));
   $('btnLoop').addEventListener('click', () => {
@@ -917,8 +1044,11 @@ export function renderPlayer(view, song, onMeta = null) {
       $('stepBig').hidden = true;
       return;
     }
+    startTrainer();
+  });
+  function startTrainer(forceStart) {
     const best = ss.bestSpeed[roles[viewTrack]] || 0;
-    const start = Math.max(50, Math.min(85, best ? best - 10 : 60));
+    const start = forceStart || Math.max(50, Math.min(85, best ? best - 10 : 60));
     const steps = [];
     for (let p = start; p < 100; p += 10) steps.push(p);
     steps.push(100);
@@ -929,7 +1059,7 @@ export function renderPlayer(view, song, onMeta = null) {
     $('btnTrainer').classList.add('on');
     updTrainer();
     toast(`Разгон: ${steps.join('% → ')}%. По 2 круга на каждой ступени.`);
-  });
+  }
   function updTrainer() {
     const big = $('stepBig');
     big.hidden = !trainer;
@@ -1126,6 +1256,7 @@ export function renderPlayer(view, song, onMeta = null) {
     seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
     requestAnimationFrame(() => { updStageLayout(); draw(true); });
   };
+  if (fitObserver) [view.querySelector('.player-head'), view.querySelector('.player-roles'), $('stage')].forEach((el) => fitObserver.observe(el));
   $('neckToggle').addEventListener('click', () => {
     neckMode = isVertical() ? 'h' : 'v';
     localStorage.setItem('kb-neck', neckMode);
@@ -1172,6 +1303,7 @@ export function renderPlayer(view, song, onMeta = null) {
   })();
 
   return () => {
+    saveLast();
     destroyed = true;
     if (rec) stopRec();
     stopTake();
@@ -1182,6 +1314,7 @@ export function renderPlayer(view, song, onMeta = null) {
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onVisibility);
     window.removeEventListener('resize', onResize);
+    fitObserver?.disconnect();
     try { api.destroy(); } catch {}
   };
 }

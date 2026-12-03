@@ -385,3 +385,200 @@ details.card[open] summary { margin-bottom: 12px; }
 .member-chip .dot { margin-top: 5px; }
 .member-chip b { display: block; font-size: 15px; }
 .member-chip small { display: block; font-size: 12px; font-weight: 500; opacity: 0.75; line-height: 1.25; }
+
+/* ---------- Телефон: сцена на весь экран, всё нажимается пальцем, без горизонтальной прокрутки ---------- */
+button, a, .chip, .stage, select { touch-action: manipulation; }
+.stage { position: relative; }
+/* тап по сцене — играть/пауза: крупная вспышка-подтверждение, видно с пульта */
+.stage.tapfx::after { content: attr(data-fx); position: absolute; inset: 0; display: grid; place-items: center; z-index: 3;
+  font-size: 96px; color: var(--accent); background: rgba(20, 17, 15, 0.35); pointer-events: none; animation: tapfx 0.6s ease-out forwards; }
+@keyframes tapfx { from { opacity: 1; } to { opacity: 0; } }
+
+@media (max-width: 820px), (max-height: 500px) and (orientation: landscape) {
+  /* в плеере нижнее меню не нужно (есть «←»), транспорт опускаем к краю экрана */
+  body[data-page="song"] .nav { display: none; }
+  body[data-page="song"] main { padding: 8px 10px 0; }
+  body[data-page="song"] #toast { bottom: calc(88px + var(--safe-b)); }
+  .player, .player[data-view] { padding-bottom: calc(96px + var(--safe-b)); gap: 8px; }
+  .transport { left: 0; bottom: 0; flex-wrap: nowrap; justify-content: space-between; gap: 4px; padding: 8px 10px calc(8px + var(--safe-b)); }
+  .transport .play { width: 56px; height: 56px; flex: none; font-size: 22px; }
+  .transport .time, .transport #speed, .transport .trainer-badge, .transport .hide-m { display: none; }
+  .transport .speed { flex: 0 0 auto; order: 0; min-width: 0; max-width: none; gap: 2px; }
+  .transport .speed b { min-width: 42px; text-align: center; font-size: 15px; }
+  .transport .btn.small, .transport .speed .btn.small { min-width: 44px; min-height: 44px; padding: 4px 8px; font-size: 18px; }
+  .transport .btn.icon { width: 44px; min-height: 44px; }
+
+  /* шапка в одну строку: ← | название | Фокус/Табы */
+  .player-head { flex-wrap: nowrap; gap: 8px; }
+  .player-head .back { min-height: 44px; min-width: 44px; font-size: 18px; padding: 4px 10px; }
+  .player-head .back-lbl, .player-head .spacer, .player .tabs .hide-m { display: none; }
+  .player-head .ttl { flex: 1; min-width: 0; }
+  .player-head h1, .player-head .ttl .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player-head h1 { font-size: 18px; }
+  .player .tabs { padding: 2px; flex: none; }
+  .player .tabs button { min-height: 44px; padding: 6px 14px; }
+  /* «Партия:» — свои чипы прокручиваются, «Все/Без меня/Только я» отдельной строкой */
+  .player-roles { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 6px; }
+  .player-roles > .muted { display: none; }
+  #memberChips, #roleChips, #mixMode { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  #memberChips .chip, #roleChips .chip, #mixMode .chip { min-height: 44px; padding: 8px 14px; flex: none; }
+  #mixMode .chip { flex: 1 1 auto; justify-content: center; max-width: 200px; }
+  .sections .chip { min-height: 44px; padding: 8px 14px; font-size: 14px; }
+  .mixer-row { grid-template-columns: 12px minmax(0, 1fr) auto auto auto; gap: 6px; }
+  .mixer-row select { min-height: 44px; font-size: 13px; max-width: 110px; }
+  .mixer-row .btn.small, #recList .btn.small { min-width: 44px; min-height: 44px; }
+  .side .btn.small, .side select, .side input[type="url"] { min-height: 44px; }
+  .chord-strip button { min-height: 44px; min-width: 48px; font-size: 16px; }
+  #neckToggle { min-height: 44px; }
+
+  /* «Фокус»: сцена ровно на экран (высоту считает fitStage в player.js) */
+  .player.fit[data-view="focus"] .stage { height: var(--fit-h, auto); padding: 10px; gap: 8px; overflow-x: hidden; overflow-y: auto;
+    grid-template-rows: auto auto auto auto auto minmax(0, 1fr); }
+  .player.fit .stage-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "now diag" "meta diag";
+    gap: 2px 10px; align-items: center; }
+  /* высота строки аккорда постоянная — короткие и длинные названия не двигают остальную сцену */
+  .player.fit { --cn: clamp(72px, 24vw, 112px); }
+  .player.fit .chord-now { grid-area: now; white-space: nowrap; overflow: hidden; min-width: 0; height: var(--cn);
+    display: flex; align-items: center; font-size: calc(var(--cn) * var(--k, 1)) !important; line-height: 1; }
+  .player.fit .stage-meta { grid-area: meta; display: grid; gap: 2px; min-width: 0; }
+  .player.fit .bar-of, .player.fit .chord-next { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player.fit .bar-of { font-size: 18px; }
+  .player.fit .chord-next { font-size: 16px; color: var(--text); }
+  .player.fit .chord-next b { font-size: 26px; color: var(--text); }
+  .player.fit .chord-diag { grid-area: diag; margin: 0; }
+  /* кружки долей сжимаются под ширину колонки, а не переносятся на вторую строку */
+  .player.fit .beat-circles { gap: 6px; flex-wrap: nowrap; flex: 1 1 100%; min-width: 0; }
+  .player.fit .beat-circles i { flex: 0 1 42px; min-width: 22px; width: auto !important; height: auto !important; aspect-ratio: 1; font-size: 16px !important; }
+  .player.fit .who-now { padding: 8px 10px; }
+  .player.fit .who-now b.you, .player.fit .who-now b.wait { font-size: 20px; }
+  .player.fit .who-list { font-size: 14px; gap: 4px 10px; }
+  .player.fit .chord-strip { flex-wrap: nowrap !important; max-height: none !important; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .player.fit .chord-strip::-webkit-scrollbar { display: none; }
+  .player.fit .fb-wrap svg { min-width: 0; }
+  .player.fit .ribbon { height: 96px; }
+
+  /* «Табы»: короткая строка сцены над нотами, ноты прокручиваются внутри своего окна, транспорт всегда виден */
+  .player.fit[data-view="score"] { grid-template-areas: "head" "roles" "stage" "score" "side" !important; }
+  .player.fit[data-view="score"] .score-wrap { height: var(--fit-h, 60vh); min-height: 200px; position: relative; top: 0;
+    overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .player.fit[data-view="score"] .stage { padding: 8px 12px; gap: 6px; }
+  .player.fit[data-view="score"] .stage-top { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "now meta"; gap: 12px; }
+  .player.fit[data-view="score"] { --cn: 48px; }
+  .player.fit[data-view="score"] .chord-diag, .player.fit[data-view="score"] .who-list, .player.fit[data-view="score"] .beats-row,
+  .player.fit[data-view="score"] .chord-strip, .player.fit[data-view="score"] .step-big i { display: none; }
+  .player.fit[data-view="score"] .who-now { padding: 4px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .player.fit[data-view="score"] .who-now b.you, .player.fit[data-view="score"] .who-now b.wait { font-size: 17px; }
+  .player.fit[data-view="score"] .step-big { padding: 4px 10px; display: flex; gap: 10px; align-items: baseline; }
+  .player.fit[data-view="score"] .step-big b { font-size: 18px; }
+}
+/* узкие телефоны: «в начало» убираем (на начало ведёт первая часть в «Части песни»), чтобы транспорт был в одну строку */
+@media (max-width: 399px) {
+  .transport #btnBack { display: none; }
+}
+
+/* портретный телефон, «Фокус» с вертикальным грифом: гриф слева на всю высоту, справа — кто играет и доли */
+@media (max-width: 820px) and (orientation: portrait) {
+  .player.fit .stage.vertical { grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "top top" "viz who" "viz step" "viz beats" "viz ." "strip strip"; }
+  .player.fit .stage.vertical .stage-top { flex-direction: row; }
+  .player.fit .stage.vertical .viz { contain: size; height: 100%; min-height: 120px; overflow: hidden; }
+  .player.fit .stage.vertical .vneck, .player.fit .stage.vertical .vneck svg { height: 100%; max-height: none; }
+  .player.fit .stage.vertical .ribbon { display: none; }
+  .player.fit .stage.vertical .step-big b { font-size: 20px; }
+}
+
+/* телефон боком: шапка и выбор партии в одну строку, сцена в две колонки */
+@media (max-height: 500px) and (orientation: landscape) {
+  .player.fit, .player.fit[data-view] { grid-template-columns: minmax(0, auto) minmax(0, 1fr) !important;
+    grid-template-areas: "head roles" "stage stage" "side side" "score score" !important; }
+  .player.fit[data-view="score"] { grid-template-areas: "head roles" "stage stage" "score score" "side side" !important; }
+  .player.fit .player-head .ttl { max-width: 160px; }
+  .player.fit .player-head .ttl .muted { display: none; }
+  .player.fit .player-roles { flex-direction: row; overflow-x: auto; scrollbar-width: none; }
+  .player.fit #memberChips, .player.fit #roleChips { flex: 0 1 auto; min-width: 0; }
+  .player.fit #mixMode { flex: none; }
+  /* слева: аккорд, доли, лента аккордов; справа: кто играет и гриф */
+  .player.fit[data-view="focus"] .stage { grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    grid-template-areas: "top who" "top step" "beats viz" "strip viz" ". viz"; }
+  .player.fit[data-view="focus"] .stage .stage-top { grid-area: top; }
+  .player.fit[data-view="focus"] .stage .who-now { grid-area: who; align-self: start; }
+  .player.fit[data-view="focus"] .stage .step-big { grid-area: step; }
+  .player.fit[data-view="focus"] .stage .beats-row { grid-area: beats; }
+  .player.fit[data-view="focus"] .stage .chord-strip { grid-area: strip; }
+  .player.fit .stage-meta { display: flex; gap: 14px; align-items: baseline; }
+  .player.fit .chord-next b { font-size: 22px; }
+  .player.fit[data-view="focus"] .stage .viz { grid-area: viz; contain: size; height: 100%; overflow: hidden; }
+  .player.fit[data-view="focus"] .stage .fb-wrap, .player.fit[data-view="focus"] .stage .fb-wrap svg { height: 100%; width: 100%; }
+  .player.fit[data-view="focus"] .stage .ribbon { display: none; }
+  .player.fit .stage-top { grid-template-areas: "now diag" "meta diag"; }
+  .player.fit { --cn: 64px; }
+  .player.fit[data-view="score"] { --cn: 44px; }
+  .player.fit .beat-circles i { flex-basis: 36px; }
+  .player.fit .who-now b.you, .player.fit .who-now b.wait { font-size: 17px; }
+  /* «Табы» боком: аккорд, такт и «кто сейчас» одной строкой — нотам остаётся больше высоты */
+  .player.fit[data-view="score"] .stage { grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 6px 12px; }
+  .player.fit[data-view="score"] .stage .who-now { grid-column: 2; grid-row: 1; }
+  .player.fit[data-view="score"] .stage-meta { display: grid; gap: 0; }
+  .player.fit[data-view="score"] .score-wrap { min-height: 120px; }
+}
+
+/* ---------- Телефон: остальные страницы ---------- */
+@media (max-width: 820px), (max-height: 500px) and (orientation: landscape) {
+  /* сетки карточек не растягиваются шире экрана из-за широкого содержимого (гриф, кнопки в строку) */
+  :where(.grid, .quiz) { grid-template-columns: minmax(0, 1fr); }
+  .learn-grid .stage-top { flex-wrap: wrap; }
+  /* всё, на что нажимают, — не меньше 44 px */
+  .btn, .btn.small { min-height: 44px; }
+  .chip { min-height: 44px; min-width: 44px; justify-content: center; }
+  .tabs button { min-height: 44px; }
+  /* тренажёр нот: 12 кнопок в 4 колонки, подпись под нотой — не вылезают за экран */
+  .note-buttons { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .note-buttons button { flex-direction: column; gap: 0; padding: 4px; min-width: 0; }
+  .note-buttons button small { margin-left: 0 !important; }
+  select, input[type="text"], input[type="url"], input[type="number"] { min-height: 44px; }
+  .seq-cell { height: 44px; }
+  .seq-row, .count-row { grid-template-columns: 64px repeat(16, minmax(26px, 1fr)); }
+  /* «Прогресс»: таблица готовности прокручивается вбок, названия песен закреплены слева, статусы не обрезаются */
+  .matrix select { min-height: 44px; min-width: 116px; font-size: 14px; }
+  .matrix th:first-child, .matrix td:first-child { position: sticky; left: 0; z-index: 1; background: var(--panel); min-width: 110px; }
+  .matrix td:first-child a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
+/* ---------- Главная: продолжить и быстрые ссылки ---------- */
+.continue-card { display: flex; gap: 14px; align-items: center; text-decoration: none; margin-bottom: 12px; border-color: var(--accent); }
+.continue-card b { display: block; font-size: 20px; }
+.continue-card small { display: block; }
+.continue-play { width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-size: 22px; flex: none; }
+.quick-links { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+.quick { text-decoration: none; text-align: center; padding: 12px 6px; font-weight: 700; font-size: 14px; min-height: 76px; display: grid; place-items: center; gap: 2px; }
+.quick b { font-size: 24px; display: block; }
+.speed-presets .chip { min-height: 44px; }
+/* ---------- Тюнер ---------- */
+.tuner { text-align: center; }
+.tuner-note b { font-size: 96px; font-weight: 900; line-height: 1; letter-spacing: -0.03em; }
+.tuner-note span { display: block; margin-top: 4px; }
+.tuner-meter { position: relative; height: 70px; margin: 8px 6px 0; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); overflow: hidden; }
+.tuner-zone { position: absolute; left: 45%; width: 10%; top: 0; bottom: 0; background: rgba(123, 216, 143, 0.18); }
+.tuner-needle { position: absolute; top: 6px; bottom: 6px; width: 4px; margin-left: -2px; left: 50%; border-radius: 2px; background: var(--accent); transition: left 0.08s linear; opacity: 0.3; }
+.tuner-scale span { position: absolute; bottom: 4px; transform: translateX(-50%); font-size: 11px; color: var(--dim); }
+.tuner.in-tune .tuner-needle { background: var(--good); }
+.tuner.in-tune .tuner-note b { color: var(--good); }
+.tuner-hint { font-size: 20px; font-weight: 700; min-height: 28px; }
+.tuner-strings { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.tuner-string { flex-direction: column; min-width: 56px; min-height: 64px; gap: 0; }
+.tuner-string b { font-size: 22px; }
+.tuner-string small { font-size: 11px; opacity: 0.7; }
+.tuner-string.on { background: var(--good); color: #0b2410; border-color: var(--good); }
+@media (max-width: 420px) { .quick-links { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------- Учёба: круг квинт, ступени ---------- */
+.circle-wrap { max-width: 420px; margin: 0 auto; width: 100%; }
+.circle-svg { width: 100%; height: auto; display: block; }
+.c-key { cursor: pointer; }
+.chip.dia small { opacity: 0.6; margin-right: 2px; }
+.prog-row { gap: 10px; }
+.prog-row .btn { min-width: 44px; min-height: 44px; }
+#learnTabs { scrollbar-width: none; }
+#learnTabs::-webkit-scrollbar { display: none; }

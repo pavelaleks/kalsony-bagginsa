@@ -22,5 +22,209 @@
     "file": "songs/band/spokoynaya-noch-songsterr.enc",
     "format": "binary",
     "encrypted": true
+  },
+  {
+    "id": "riff-smoke-on-the-water",
+    "title": "Smoke on the Water",
+    "artist": "Deep Purple",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/deep-purple-smoke-on-the-water-tab-s329",
+    "category": "riff",
+    "riff": {
+      "track": 2,
+      "from": 1,
+      "to": 8,
+      "note": "Рифф из квартовых двойных нот, стандартный строй"
+    },
+    "file": "songs/band/riff-smoke-on-the-water.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "riff-seven-nation-army",
+    "title": "Seven Nation Army",
+    "artist": "The White Stripes",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/white-stripes-seven-nation-army-tab-s265",
+    "category": "riff",
+    "riff": {
+      "track": 4,
+      "from": 1,
+      "to": 8,
+      "note": "Гитара октавой вниз (в оригинале — педаль Whammy)"
+    },
+    "file": "songs/band/riff-seven-nation-army.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "riff-smells-like-teen-spirit",
+    "title": "Smells Like Teen Spirit",
+    "artist": "Nirvana",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/nirvana-smells-like-teen-spirit-tab-s269",
+    "category": "riff",
+    "riff": {
+      "track": 3,
+      "from": 1,
+      "to": 4,
+      "note": "Пауэр-аккорды с глушением между ударами"
+    },
+    "file": "songs/band/riff-smells-like-teen-spirit.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "riff-come-as-you-are",
+    "title": "Come As You Are",
+    "artist": "Nirvana",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/nirvana-come-as-you-are-tab-s14",
+    "category": "riff",
+    "riff": {
+      "track": 6,
+      "from": 1,
+      "to": 5,
+      "note": "Строй на тон ниже (D G C F A D)"
+    },
+    "file": "songs/band/riff-come-as-you-are.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "riff-back-in-black",
+    "title": "Back in Black",
+    "artist": "AC/DC",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/ac-dc-back-in-black-tab-s1024",
+    "category": "riff",
+    "riff": {
+      "track": 2,
+      "from": 1,
+      "to": 10,
+      "note": "Аккорды + быстрые пентатонные связки"
+    },
+    "file": "songs/band/riff-back-in-black.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "riff-highway-to-hell",
+    "title": "Highway to Hell",
+    "artist": "AC/DC",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/ac-dc-highway-to-hell-tab-s289",
+    "category": "riff",
+    "riff": {
+      "track": 3,
+      "from": 2,
+      "to": 9,
+      "note": "Строй таба на тон ниже; рифф аккордами A–D/F#–G"
+    },
+    "file": "songs/band/riff-highway-to-hell.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "riff-iron-man",
+    "title": "Iron Man",
+    "artist": "Black Sabbath",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/black-sabbath-iron-man-tab-s8",
+    "category": "riff",
+    "riff": {
+      "track": 0,
+      "from": 11,
+      "to": 16,
+      "note": "Медленный тяжёлый рифф пауэр-аккордами"
+    },
+    "file": "songs/band/riff-iron-man.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "riff-paranoid",
+    "title": "Paranoid",
+    "artist": "Black Sabbath",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/black-sabbath-paranoid-tab-s296",
+    "category": "riff",
+    "riff": {
+      "track": 2,
+      "from": 1,
+      "to": 8,
+      "note": "Быстрый рифф восьмыми, темп 163"
+    },
+    "file": "songs/band/riff-paranoid.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "riff-whole-lotta-love",
+    "title": "Whole Lotta Love",
+    "artist": "Led Zeppelin",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/led-zeppelin-whole-lotta-love-tab-s449",
+    "category": "riff",
+    "riff": {
+      "track": 2,
+      "from": 2,
+      "to": 5,
+      "note": "Рифф на нижних струнах с бендом"
+    },
+    "file": "songs/band/riff-whole-lotta-love.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "riff-enter-sandman",
+    "title": "Enter Sandman",
+    "artist": "Metallica",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/metallica-enter-sandman-tab-s19",
+    "category": "riff",
+    "riff": {
+      "track": 4,
+      "from": 30,
+      "to": 37,
+      "note": "Главный рифф: глушение ладонью + пауэр-аккорды"
+    },
+    "file": "songs/band/riff-enter-sandman.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "riff-satisfaction",
+    "title": "(I Can't Get No) Satisfaction",
+    "artist": "The Rolling Stones",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/rolling-stones-i-cant-get-no-satisfaction-tab-s16453",
+    "category": "riff",
+    "riff": {
+      "track": 2,
+      "from": 1,
+      "to": 8,
+      "note": "Одноголосный рифф с фузом"
+    },
+    "file": "songs/band/riff-satisfaction.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "riff-gruppa-krovi",
+    "title": "Группа крови",
+    "artist": "Кино",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/tab-s59278",
+    "category": "riff",
+    "riff": {
+      "track": 2,
+      "from": 6,
+      "to": 13,
+      "note": "Проигрыш — главный рифф песни"
+    },
+    "file": "songs/band/riff-gruppa-krovi.enc",
+    "format": "binary",
+    "encrypted": true
   }
 ]

@@ -3,6 +3,7 @@ import { renderPlayer } from './player.js';
 import { renderLearn } from './learn.js';
 import { renderDrums } from './drums.js';
 import { renderProgress } from './progress.js';
+import { renderTuner } from './tuner.js';
 import { bandReadiness } from './sync.js';
 import { unlock, isUnlocked, rememberInvite, pendingInvite } from './bandlock.js';
 
@@ -22,7 +23,12 @@ async function renderSongs(alive = () => true) {
   const locked = allList.some((x) => x.encrypted) && !(await isUnlocked());
   if (!alive()) return;
   if (!locked && allList.some((x) => x.encrypted)) precacheBand();
-  const songs = locked ? allList.filter((x) => !x.encrypted) : allList;
+  const visible = locked ? allList.filter((x) => !x.encrypted) : allList;
+  const songs = visible.filter((x) => x.category !== 'riff');
+  const riffCount = visible.length - songs.length;
+  let last = null;
+  try { last = JSON.parse(localStorage.getItem('kb-last') || 'null'); } catch {}
+  if (last && !visible.some((x) => x.id === last.id)) last = null;
   const mins = Math.round(st.days[today()] || 0);
   const goal = st.profile.dailyGoal || 20;
   const lineup = await loadLineup();
@@ -44,6 +50,17 @@ async function renderSongs(alive = () => true) {
       <p class="muted">Здесь настоящие табы из Songsterr. Откройте ссылку-приглашение из чата группы — или скопируйте её и вставьте сюда. Один раз на устройстве.</p>
       <form class="row" id="unlockForm"><input type="text" id="bandPass" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Ссылка-приглашение или ключ" autocomplete="off" value="${esc(pendingInvite())}" style="flex:1;min-width:200px"/><button class="btn primary">Открыть</button></form>
     </div>` : ''}
+    ${last ? `<a class="card continue-card" href="#/song/${encodeURIComponent(last.id)}/resume">
+      <span class="continue-play">▶</span>
+      <span><small class="muted">Продолжить с того места</small><b>${esc(last.title)}</b>
+      <small class="muted">${esc(last.track.split('|').pop().trim())} · такт ${last.bar} · ${last.speed}%</small></span>
+    </a>` : ''}
+    <div class="quick-links">
+      <a class="card quick" href="#/tuner"><b>🎚</b>Тюнер</a>
+      <a class="card quick" href="#/learn/riffs"><b>🎸</b>Риффы${riffCount ? ` <small class="muted">${riffCount}</small>` : ''}</a>
+      <a class="card quick" href="#/learn/jam"><b>🎷</b>Джем</a>
+      <a class="card quick" href="#/learn/voicings"><b>🖐</b>Аккорды</a>
+    </div>
     <div class="today" style="grid-template-columns:1fr">
       <div class="card mission">
         <div class="ring" style="--p:${Math.min(100, (mins / goal) * 100)}"><span>${mins}<small class="muted">/${goal}</small></span></div>
@@ -158,7 +175,7 @@ async function importFiles(list) {
   }
 }
 
-async function openSong(id) {
+async function openSong(id, mode) {
   const demo = (await demoSongs()).find((s) => s.id === id);
   if (demo?.encrypted && !(await isUnlocked())) {
     toast('Сначала введите пароль группы');
@@ -166,7 +183,7 @@ async function openSong(id) {
     return null;
   }
   const lineup = await loadLineup();
-  if (demo) return renderPlayer(view, { ...demo, parts: lineup.songs?.[demo.id] || null, members: lineup.members || [] });
+  if (demo) return renderPlayer(view, { ...demo, startMode: mode, parts: lineup.songs?.[demo.id] || null, members: lineup.members || [] });
   const rec = await files.get(id);
   if (!rec) {
     view.innerHTML = '<div class="empty">Песня не найдена. <a href="#/songs">К списку</a></div>';
@@ -187,7 +204,7 @@ let routeId = 0;
 async function route() {
   const my = ++routeId;
   if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
-  const [, page = 'songs', arg] = (location.hash || '#/songs').split('/');
+  const [, page = 'songs', arg, mode] = (location.hash || '#/songs').split('/');
   if (page === 'join') {
     // ссылка-приглашение: .../#/join/<ключ группы> — открываем табы и убираем ключ из адресной строки
     history.replaceState(null, '', location.pathname + '#/songs');
@@ -199,16 +216,18 @@ async function route() {
     return route();
   }
   document.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('active', a.dataset.route === (page === 'song' ? 'songs' : page)));
+  document.body.dataset.page = page; // на телефоне в плеере нижнее меню прячется, место отдаём сцене
   view.innerHTML = '';
   window.scrollTo(0, 0);
   if (page === 'song') {
-    const c = await openSong(decodeURIComponent(arg || ''));
+    const c = await openSong(decodeURIComponent(arg || ''), mode);
     // пока песня расшифровывалась, пользователь мог уйти на другую страницу — тогда сразу закрываем плеер
     if (my !== routeId) { try { c?.(); } catch {} return; }
     cleanup = c;
   }
   else if (page === 'learn') cleanup = renderLearn(view, arg);
   else if (page === 'drums') cleanup = renderDrums(view);
+  else if (page === 'tuner') cleanup = renderTuner(view);
   else if (page === 'progress') cleanup = renderProgress(view);
   else await renderSongs(() => my === routeId);
   updStreak();

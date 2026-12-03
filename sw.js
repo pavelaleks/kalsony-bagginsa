@@ -1,8 +1,8 @@
 // Офлайн-кэш: приложение и звуки работают без интернета (в репетиционной точке часто нет сети).
-const CACHE = 'kb-v8';
+const CACHE = 'kb-v9';
 const CORE = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png',
-  'js/app.js', 'js/store.js', 'js/music.js', 'js/player.js', 'js/learn.js', 'js/drums.js', 'js/progress.js', 'js/sync.js', 'js/bandlock.js',
+  'js/app.js', 'js/store.js', 'js/music.js', 'js/player.js', 'js/learn.js', 'js/drums.js', 'js/progress.js', 'js/sync.js', 'js/bandlock.js', 'js/theory.js', 'js/tuner.js', 'js/jam.js', 'js/learn-pro.js',
   'vendor/alphatab/alphaTab.min.js', 'vendor/alphatab/font/Bravura.woff2', 'vendor/alphatab/font/Bravura.woff',
   'vendor/alphatab/soundfont/sonivox.sf2', 'songs/index.json',
   'songs/band/index.json', 'songs/band/meta.json', 'songs/band/lineup.json', 'icons/icon-512.png',
