@@ -387,7 +387,7 @@ export function micErrorText(err) {
 export const KIT_NAMES = { kick: 'Бочка', snare: 'Малый', hh: 'Хай-хэт', hhp: 'Педаль хэта', crash: 'Крэш', ride: 'Райд', tom1: 'Том 1', tom2: 'Том 2', floor: 'Напольный' };
 // палочка в руке барабанщика (он сидит внизу, за установкой): от кисти к точке удара, конусом.
 // Левая рука — малый барабан, правая — хай-хэт (накрест), тарелки и томы.
-const HANDS = { L: [150, 340], R: [275, 340] };
+const HANDS = { L: [-10, 300], R: [275, 340] };
 const kitStick = (x, y, hand = 'R') => {
   const [hx, hy] = HANDS[hand];
   const len = Math.hypot(x - hx, y - hy) || 1;
