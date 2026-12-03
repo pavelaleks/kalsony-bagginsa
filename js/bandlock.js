@@ -109,12 +109,19 @@ export async function decryptFile(url) {
   const bytes = new Uint8Array(await r.arrayBuffer());
   try {
     return await open(key, bytes);
-  } catch {
-    // ключ группы могли перевыпустить: забываем готовый ключ и проверяем заново по ссылке
-    key = null;
-    localStorage.removeItem(RAW_KEY);
-    meta = null;
-    if (!(await isUnlocked())) throw new Error('Ключ группы сменился — откройте новую ссылку-приглашение');
-    return open(key, bytes);
-  }
+  } catch {}
+  // в памяти телефона могла остаться старая копия файла — берём свежую из сети
+  const fresh = new Uint8Array(await (await fetch(url, { cache: 'reload' })).arrayBuffer());
+  try {
+    const out = await open(key, fresh);
+    caches.open('kb-songs').then((c) => c.put(url, new Response(fresh))).catch(() => {});
+    return out;
+  } catch {}
+  // ключ группы перевыпустили: забываем готовый ключ и проверяем заново по сохранённой ссылке
+  key = null;
+  localStorage.removeItem(RAW_KEY);
+  meta = null;
+  await getMeta(true).catch(() => {});
+  if (!(await isUnlocked())) throw new Error('Ключ группы сменился — откройте новую ссылку-приглашение');
+  return open(key, fresh);
 }
