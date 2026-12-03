@@ -773,3 +773,22 @@ body.printing { overflow: hidden; }
 .stage.neck-zoom .who-now .muted { display: none; }
 .stage.neck-zoom .vneck { height: 100%; display: flex; justify-content: center; }
 .stage.neck-zoom .vneck svg { height: 100%; width: auto; max-width: 100%; }
+
+/* ---------- Табы на весь экран ---------- */
+.score-full-bar { display: none; }
+.player.score-full .score-full-bar { display: flex; align-items: center; gap: 10px; position: fixed; left: 0; right: 0; top: 0; z-index: 62;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 6px; background: #f3efe8; color: #111; border-bottom: 1px solid #ddd; }
+.player.score-full .score-full-bar b { font-size: 22px; color: #c25a00; }
+.player.score-full .score-full-bar .muted { color: #6d5e4d; }
+.player.score-full .score-full-bar .btn { color: #111; background: #fff; border-color: #ccc; min-width: 44px; min-height: 40px; }
+.player.score-full .score-wrap { position: fixed !important; z-index: 61; left: 0; right: 0; top: calc(52px + env(safe-area-inset-top, 0px));
+  bottom: calc(var(--tp-h, 76px) + env(safe-area-inset-bottom, 0px)); height: auto !important; max-height: none !important; min-height: 0 !important;
+  border-radius: 0; margin: 0; visibility: visible !important; }
+.player.score-full .transport { z-index: 63; }
+body.score-full-on { overflow: hidden; }
+.score-wrap { cursor: zoom-in; }
+.player.score-full .score-wrap { cursor: default; }
+@media (max-width: 820px) { .player.score-full .score-full-bar .small { display: none; } }
+.player.score-full .score-wrap { top: calc(52px + env(safe-area-inset-top, 0px)) !important; left: 0 !important; right: 0 !important;
+  bottom: calc(var(--tp-h, 76px) + env(safe-area-inset-bottom, 0px)) !important; width: auto !important; }
+.player.score-full .score-wrap { top: var(--sf-top, 52px) !important; }

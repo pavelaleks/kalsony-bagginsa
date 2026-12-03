@@ -115,6 +115,11 @@ export function renderPlayer(view, song, onMeta = null) {
       <div class="chord-strip" id="chordStrip"></div>
     </section>
 
+    <div class="score-full-bar" id="scoreFullBar">
+      <button class="btn small" id="scoreClose" aria-label="Закрыть табы на весь экран">✕</button>
+      <b id="sfChord">—</b><span class="muted" id="sfBar"></span>
+      <span class="spacer"></span><span class="muted small">тап по нотам — перейти туда</span>
+    </div>
     <div class="score-wrap" id="scoreWrap">
       <div class="score-loading" id="scoreLoading">Загружаю ноты…</div>
       <div id="alphaTab"></div>
@@ -665,6 +670,7 @@ export function renderPlayer(view, song, onMeta = null) {
       renderViz(ti, active, chordEvents[ci]);
     }
     drawLyrics(tick);
+    if (scoreFull) syncScoreBar();
     drawRibbon(tick);
   }
   function renderViz(ti, active, chordEv) {
@@ -1497,8 +1503,36 @@ export function renderPlayer(view, song, onMeta = null) {
 
   // вид: фокус / табы / оба
   const seg = $('viewSeg');
+  // ---------- Табы на весь экран ----------
+  let scoreFull = false;
+  function setScoreFull(on) {
+    if (scoreFull === on) return;
+    scoreFull = on;
+    playerEl.style.setProperty('--tp-h', $('transport').offsetHeight + 'px');
+    playerEl.classList.toggle('score-full', on);
+    document.body.classList.toggle('score-full-on', on);
+    // alphaTab сам перестроит ноты под новый размер; на всякий случай — событие resize
+    requestAnimationFrame(() => playerEl.style.setProperty('--sf-top', $('scoreFullBar').offsetHeight + 'px'));
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
+    if (on) syncScoreBar();
+  }
+  function syncScoreBar() {
+    if (!scoreFull) return;
+    $('sfChord').textContent = $('chordNow').textContent;
+    $('sfBar').textContent = $('barOf').textContent.replace('Такт ', 'такт ');
+  }
+  // первый тап по табам (не на весь экран) — разворачиваем, а не перематываем
+  // (на компьютере тап по нотам по-прежнему сразу перематывает — там места хватает)
+  wrap.addEventListener('pointerdown', (e) => { if (!scoreFull && isMobile()) { e.stopPropagation(); e.preventDefault(); } }, true);
+  wrap.addEventListener('click', (e) => { if (!scoreFull && isMobile()) { e.stopPropagation(); e.preventDefault(); setScoreFull(true); } }, true);
+  $('scoreClose').addEventListener('click', () => setScoreFull(false));
+  // поворот телефона боком в режиме «Табы» — сразу на весь экран
+  const landscapeMq = matchMedia('(orientation: landscape) and (max-height: 500px)');
+  const onOrient = () => { if (landscapeMq.matches && viewMode === 'score') setScoreFull(true); };
+  landscapeMq.addEventListener?.('change', onOrient);
   const setView = (v) => {
     viewMode = v;
+    if (v === 'score' && landscapeMq.matches) setTimeout(() => setScoreFull(true), 50);
     playerEl.dataset.view = v;
     seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
     requestAnimationFrame(() => { updStageLayout(); draw(true); });
@@ -1553,6 +1587,8 @@ export function renderPlayer(view, song, onMeta = null) {
   })();
 
   return () => {
+    setScoreFull(false);
+    landscapeMq.removeEventListener?.('change', onOrient);
     saveLast();
     destroyed = true;
     if (rec) stopRec();
