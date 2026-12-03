@@ -4,7 +4,7 @@ import { renderLearn } from './learn.js';
 import { renderDrums } from './drums.js';
 import { renderProgress } from './progress.js';
 import { bandReadiness } from './sync.js';
-import { unlock, isUnlocked } from './bandlock.js';
+import { unlock, isUnlocked, rememberInvite, pendingInvite } from './bandlock.js';
 
 const view = document.getElementById('view');
 let cleanup = null;
@@ -39,28 +39,23 @@ async function renderSongs(alive = () => true) {
       </div>
     </div>
 
-    <div class="today">
+    ${locked ? `<div class="card grid lock-card" style="margin-bottom:18px">
+      <h2>🔒 Табы группы закрыты паролем</h2>
+      <p class="muted">Здесь настоящие табы из Songsterr. Откройте ссылку-приглашение из чата группы — или скопируйте её и вставьте сюда. Один раз на устройстве.</p>
+      <form class="row" id="unlockForm"><input type="text" id="bandPass" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Ссылка-приглашение или ключ" autocomplete="off" value="${esc(pendingInvite())}" style="flex:1;min-width:200px"/><button class="btn primary">Открыть</button></form>
+    </div>` : ''}
+    <div class="today" style="grid-template-columns:1fr">
       <div class="card mission">
         <div class="ring" style="--p:${Math.min(100, (mins / goal) * 100)}"><span>${mins}<small class="muted">/${goal}</small></span></div>
         <div class="grid" style="gap:6px">
           <h2>Сегодня ${mins >= goal ? '— цель выполнена 🔥' : `— ещё ${goal - mins} мин`}</h2>
-          ${pick ? `<p class="muted">Задание дня: <b style="color:var(--text)">${esc(pick.s.title)}</b> — ${esc(ROLES.find((r) => r.id === myRole)?.name)}, сейчас «${READINESS[pick.r]}». Включите «Разгон» и пройдите хотя бы 2 ступени.</p>
+          ${pick ? `<p class="muted">Задание дня: <b style="color:var(--text)">${esc(pick.s.title)}</b> — выберите свою партию и включите «Разгон», пройдите хотя бы 2 ступени.</p>
           <div class="row"><a class="btn small primary" href="#/song/${encodeURIComponent(pick.s.id)}">Начать</a><a class="btn small" href="#/learn">5 мин тренажёр нот</a></div>` : ''}
         </div>
       </div>
-      <div class="card grid" style="gap:8px">
-        <h2>Кто я в группе</h2>
-        ${lineup.members?.length ? `<div class="chips">${lineup.members.map((m) => `<button class="chip role member-chip role-${m.role} ${m.id === st.profile.member ? 'on' : ''}" data-member="${m.id}" data-role="${m.role}"><span class="dot role-dot"></span><span><b>${esc(m.name)}</b><small>${esc(m.instrument)}</small></span></button>`).join('')}</div>` : ''}
-        ${lineup.members?.length ? '' : `<div class="chips">${ROLES.map((r) => `<button class="chip role role-${r.id} ${r.id === myRole ? 'on' : ''}" data-role="${r.id}"><span class="dot role-dot"></span>${r.short}</button>`).join('')}</div>`}
-        <p class="muted small">Плеер сразу откроет вашу партию, а «Без меня» выключит её — играете поверх группы.</p>
-      </div>
     </div>
 
-    ${locked ? `<div class="card grid lock-card" style="margin-bottom:18px">
-      <h2>🔒 Табы группы закрыты паролем</h2>
-      <p class="muted">Здесь настоящие табы из Songsterr. Откройте ссылку-приглашение из чата группы — или скопируйте её и вставьте сюда. Один раз на устройстве.</p>
-      <form class="row" id="unlockForm"><input type="text" id="bandPass" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Ссылка-приглашение или ключ" autocomplete="off" style="flex:1;min-width:200px"/><button class="btn primary">Открыть</button></form>
-    </div>` : ''}
+
     <div class="import-zone card" id="importZone" hidden>
       <div class="row"><h2>Добавить песню</h2><span class="spacer"></span><button class="btn small ghost" id="closeImport">✕</button></div>
       <p class="muted small">На Songsterr откройте песню → меню «⋯» / Export → <b>Guitar Pro</b>. Перетащите файл сюда или выберите.
@@ -116,13 +111,7 @@ async function renderSongs(alive = () => true) {
     toast('Добавлено');
     location.hash = '#/song/' + id;
   };
-  view.querySelectorAll('.today .chip.role').forEach((c) => (c.onclick = () => {
-    st.profile.role = c.dataset.role;
-    st.profile.member = c.dataset.member || null;
-    if (c.dataset.member && st.sync && !st.sync.member) st.sync.member = c.textContent.trim();
-    save();
-    renderSongs();
-  }));
+
   view.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async (e) => {
     e.preventDefault(); e.stopPropagation();
     if (!confirm('Удалить песню с этого устройства?')) return;
@@ -202,8 +191,10 @@ async function route() {
   if (page === 'join') {
     // ссылка-приглашение: .../#/join/<ключ группы> — открываем табы и убираем ключ из адресной строки
     history.replaceState(null, '', location.pathname + '#/songs');
-    const ok = await unlock(decodeURIComponent(arg || '')).catch(() => false);
-    toast(ok ? 'Добро пожаловать! Табы группы открыты 🎸' : 'Ссылка-приглашение не подошла — попросите новую');
+    const invite = decodeURIComponent(arg || '');
+    rememberInvite(invite); // запомним, даже если сейчас нет сети — проверим, как появится
+    const ok = await unlock(invite).catch(() => false);
+    toast(ok ? 'Добро пожаловать! Табы группы открыты 🎸' : navigator.onLine ? 'Ссылка-приглашение не подошла — попросите новую' : 'Нет интернета — табы откроются, когда появится сеть');
     if (ok) precacheBand();
     return route();
   }

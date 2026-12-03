@@ -3,9 +3,10 @@ const PASS_KEY = 'kb-band-pass';
 let meta = null;
 let key = null;
 
-async function getMeta() {
-  if (!meta) {
-    const r = await fetch('songs/band/meta.json', { cache: 'no-cache' });
+async function getMeta(fresh = false) {
+  if (!meta || fresh) {
+    // fresh: в обход всех кэшей — если ключ группы недавно сменили, а у телефона старые данные
+    const r = await fetch('songs/band/meta.json', { cache: fresh ? 'reload' : 'no-cache' });
     if (!r.ok) throw new Error('нет songs/band/meta.json');
     meta = await r.json();
   }
@@ -14,7 +15,7 @@ async function getMeta() {
 const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 async function derive(pass) {
-  const m = await getMeta();
+  const m = meta || (await getMeta());
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(m.salt), iterations: m.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
 }
@@ -29,19 +30,31 @@ export async function unlock(pass) {
   const m = /#\/join\/([^\s?#]+)/.exec(pass);
   if (m) pass = decodeURIComponent(m[1]);
   if (!pass) return false;
-  const k = await derive(pass);
-  try {
-    await open(k, b64((await getMeta()).check));
-  } catch {
-    return false;
+  for (const fresh of [false, true]) {
+    try {
+      if (fresh) await getMeta(true);
+      else await getMeta();
+      const k = await derive(pass);
+      await open(k, b64(meta.check));
+      key = k;
+      localStorage.setItem(PASS_KEY, pass);
+      localStorage.removeItem(PENDING_KEY);
+      return true;
+    } catch {
+      // первая попытка могла взять устаревшие данные ключа — повторяем со свежими
+    }
   }
-  key = k;
-  localStorage.setItem(PASS_KEY, pass);
-  return true;
+  return false;
 }
+// Ключ из ссылки-приглашения запоминаем сразу (даже если сейчас нет интернета) и проверяем позже
+const PENDING_KEY = 'kb-band-pending';
+export function rememberInvite(pass) {
+  if (pass) localStorage.setItem(PENDING_KEY, pass);
+}
+export const pendingInvite = () => localStorage.getItem(PENDING_KEY) || '';
 export async function isUnlocked() {
   if (key) return true;
-  const saved = localStorage.getItem(PASS_KEY);
+  const saved = localStorage.getItem(PASS_KEY) || localStorage.getItem(PENDING_KEY);
   if (!saved) return false;
   try {
     return await unlock(saved);

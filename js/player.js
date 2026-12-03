@@ -60,7 +60,7 @@ export function renderPlayer(view, song, onMeta = null) {
       </div>
     </div>
     <div class="player-roles">
-      <span class="muted small">Я играю:</span>
+      <span class="muted small">Партия:</span>
       <div class="chips scroll" id="memberChips" hidden>${(song.members || []).map((m) => `<button class="chip role role-${m.role}" data-member="${m.id}"><span class="dot role-dot"></span>${esc(m.name)}</button>`).join('')}</div>
       <div class="chips scroll" id="roleChips">${ROLES.map((r) => `<button class="chip role role-${r.id}" data-role="${r.id}"><span class="dot role-dot"></span>${r.short}</button>`).join('')}</div>
       <div class="chips" id="mixMode">
@@ -847,12 +847,12 @@ export function renderPlayer(view, song, onMeta = null) {
     if (me) {
       if (mineNow.length) {
         const p = mineNow[0];
-        status = `<b class="you">▶ Твоя партия${p.note ? ' — ' + esc(p.note) : ''}</b> <span class="muted">до такта ${p.to}</span>`;
+        status = `<b class="you">▶ ${esc(memberName(me))}${p.note ? ' — ' + esc(p.note) : ''}</b> <span class="muted">до такта ${p.to}</span>`;
       } else {
         const next = myParts().filter((p) => p.from > bar).sort((a, b) => a.from - b.from)[0];
         status = next
-          ? `<b class="wait">Твой выход через ${next.from - bar} ${plural(next.from - bar, 'такт', 'такта', 'тактов')}</b> <span class="muted">(такт ${next.from}${next.note ? ', ' + esc(next.note) : ''})</span>`
-          : `<b class="muted">Твоя партия закончилась</b>`;
+          ? `<b class="wait">${esc(memberName(me))}: выход через ${next.from - bar} ${plural(next.from - bar, 'такт', 'такта', 'тактов')}</b> <span class="muted">(такт ${next.from}${next.note ? ', ' + esc(next.note) : ''})</span>`
+          : `<b class="muted">${esc(memberName(me))}: партия закончилась</b>`;
       }
     }
     const others = now.filter((p) => p.member !== me).map((p) => {
