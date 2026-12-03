@@ -115,6 +115,13 @@ export const ROLES = [
   { id: 'vocals', name: 'Вокал', short: 'Вокал' },
 ];
 
+// Состав группы и распределение партий по песням
+let lineupP = null;
+export function loadLineup() {
+  lineupP ||= fetch('songs/band/lineup.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : { members: [], songs: {} })).catch(() => ({ members: [], songs: {} }));
+  return lineupP;
+}
+
 // Каталог песен: личный (songs/private, вне git) + табы группы (songs/band, зашифрованы) + открытые (songs/index.json)
 export async function loadCatalog() {
   const get = async (u) => {

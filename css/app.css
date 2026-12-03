@@ -338,3 +338,13 @@ details.card[open] summary { margin-bottom: 12px; }
 .stage.vertical .ribbon { grid-area: ribbon; }
 .stage.vertical .step-big b { font-size: 22px; }
 .stage.vertical .chord-now { font-size: 58px !important; }
+
+/* ---------- Состав группы ---------- */
+.who-now { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); font-size: 14px; }
+.who-now b.you { color: var(--good); font-size: 16px; }
+.who-now b.wait { color: var(--accent); font-size: 16px; }
+.who-list { display: flex; gap: 12px; flex-wrap: wrap; color: var(--text); font-weight: 600; font-size: 13px; }
+.who-list > span { display: inline-flex; align-items: center; gap: 5px; }
+.sections .chip.mine { box-shadow: inset 0 -3px 0 var(--good); }
+.stage.vertical .who-now { grid-area: who; }
+.stage.vertical { grid-template-areas: "viz top" "viz who" "viz step" "viz beats" "viz strip" "ribbon ribbon"; }

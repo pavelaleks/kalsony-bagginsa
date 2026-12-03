@@ -1,4 +1,4 @@
-import { loadCatalog, files, getState, save, songState, streak, toast, esc, ROLES, READINESS, today } from './store.js';
+import { loadLineup, loadCatalog, files, getState, save, songState, streak, toast, esc, ROLES, READINESS, today } from './store.js';
 import { renderPlayer } from './player.js';
 import { renderLearn } from './learn.js';
 import { renderDrums } from './drums.js';
@@ -23,6 +23,7 @@ async function renderSongs() {
   const songs = locked ? allList.filter((x) => !x.encrypted) : allList;
   const mins = Math.round(st.days[today()] || 0);
   const goal = st.profile.dailyGoal || 20;
+  const lineup = await loadLineup();
   const myRole = st.profile.role;
   // «Задание дня»: песня, где моя готовность ниже всего
   const pick = songs
@@ -47,7 +48,8 @@ async function renderSongs() {
       </div>
       <div class="card grid" style="gap:8px">
         <h2>Кто я в группе</h2>
-        <div class="chips">${ROLES.map((r) => `<button class="chip role role-${r.id} ${r.id === myRole ? 'on' : ''}" data-role="${r.id}"><span class="dot role-dot"></span>${r.short}</button>`).join('')}</div>
+        ${lineup.members?.length ? `<div class="chips">${lineup.members.map((m) => `<button class="chip role role-${m.role} ${m.id === st.profile.member ? 'on' : ''}" data-member="${m.id}" data-role="${m.role}"><span class="dot role-dot"></span>${esc(m.name)} <span class="small" style="opacity:.7">${esc(m.instrument)}</span></button>`).join('')}</div>` : ''}
+        ${lineup.members?.length ? '' : `<div class="chips">${ROLES.map((r) => `<button class="chip role role-${r.id} ${r.id === myRole ? 'on' : ''}" data-role="${r.id}"><span class="dot role-dot"></span>${r.short}</button>`).join('')}</div>`}
         <p class="muted small">Плеер сразу откроет вашу партию, а «Без меня» выключит её — играете поверх группы.</p>
       </div>
     </div>
@@ -117,6 +119,8 @@ async function renderSongs() {
   };
   view.querySelectorAll('.today .chip.role').forEach((c) => (c.onclick = () => {
     st.profile.role = c.dataset.role;
+    st.profile.member = c.dataset.member || null;
+    if (c.dataset.member && st.sync && !st.sync.member) st.sync.member = c.textContent.trim();
     save();
     renderSongs();
   }));
@@ -173,7 +177,8 @@ async function openSong(id) {
     location.hash = '#/songs';
     return null;
   }
-  if (demo) return renderPlayer(view, demo);
+  const lineup = await loadLineup();
+  if (demo) return renderPlayer(view, { ...demo, parts: lineup.songs?.[demo.id] || null, members: lineup.members || [] });
   const rec = await files.get(id);
   if (!rec) {
     view.innerHTML = '<div class="empty">Песня не найдена. <a href="#/songs">К списку</a></div>';

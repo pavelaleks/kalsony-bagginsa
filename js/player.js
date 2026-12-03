@@ -37,6 +37,13 @@ export function renderPlayer(view, song, onMeta = null) {
   const st = getState();
   const ss = songState(song.id);
   const myRole = st.profile.role || 'rhythm';
+  // Состав группы: кто какую дорожку играет и в каких тактах (songs/band/lineup.json)
+  const parts = song.parts || null;
+  const members = song.members || [];
+  let me = members.some((m) => m.id === st.profile.member) ? st.profile.member : null;
+  const memberName = (id) => members.find((m) => m.id === id)?.name || id;
+  const myParts = () => (parts && me ? parts.filter((p) => p.member === me) : []);
+  const partsAt = (bar) => (parts || []).filter((p) => bar >= p.from && bar <= p.to);
   let viewMode = isMobile() ? 'focus' : 'both';
 
   view.innerHTML = `
@@ -54,6 +61,7 @@ export function renderPlayer(view, song, onMeta = null) {
     </div>
     <div class="player-roles">
       <span class="muted small">Я играю:</span>
+      <div class="chips scroll" id="memberChips" hidden>${(song.members || []).map((m) => `<button class="chip role role-${m.role}" data-member="${m.id}"><span class="dot role-dot"></span>${esc(m.name)}</button>`).join('')}</div>
       <div class="chips scroll" id="roleChips">${ROLES.map((r) => `<button class="chip role role-${r.id}" data-role="${r.id}"><span class="dot role-dot"></span>${r.short}</button>`).join('')}</div>
       <div class="chips" id="mixMode">
         <button class="chip" data-mix="all">Все</button>
@@ -72,6 +80,7 @@ export function renderPlayer(view, song, onMeta = null) {
         <div class="chord-diag" id="chordDiag"></div>
       </div>
       <div class="step-big" id="stepBig" hidden></div>
+      <div class="who-now" id="whoNow" hidden></div>
       <div class="beats-row"><div class="beat-circles" id="beatCircles"></div><button class="btn small ghost" id="neckToggle" title="Повернуть гриф">⇅ Гриф</button></div>
       <div class="viz" id="viz"></div>
       <canvas class="ribbon" id="ribbon" height="150"></canvas>
@@ -207,6 +216,11 @@ export function renderPlayer(view, song, onMeta = null) {
     roles = s.tracks.map((_, i) => ss.roles[i] || guessed[i]);
     const mine = roleTrackIdx(myRole);
     viewTrack = mine >= 0 ? mine : 0;
+    if (parts) {
+      $('memberChips').hidden = false;
+      $('roleChips').hidden = true;
+      if (myParts().length && s.tracks[myParts()[0].track]) viewTrack = myParts()[0].track;
+    }
     buildMixer();
     api.renderTracks([s.tracks[viewTrack]]);
     applyMix();
@@ -372,6 +386,7 @@ export function renderPlayer(view, song, onMeta = null) {
       $('barOf').innerHTML = `Такт <b>${bi + 1}</b> из ${bars.length}`;
       $('beatCircles').innerHTML = Array.from({ length: bar.num }, (_, i) => `<i class="${i === bn ? 'on' : ''} ${i < bn ? 'past' : ''}">${i + 1}</i>`).join('');
       renderSections(tick);
+      updLineup(bi + 1);
     }
     // аккорд
     const ci = findIdx(chordEvents, tick + 30);
@@ -585,6 +600,11 @@ export function renderPlayer(view, song, onMeta = null) {
       const s = sections[i];
       b.classList.toggle('cur', tick >= s.start && tick < s.end);
       b.classList.toggle('loop', i === loopSection);
+      if (bars.length && myParts().length) {
+        const fromBar = bars.findIndex((x) => x.start >= s.start) + 1;
+        const toBar = bars.findIndex((x) => x.end >= s.end) + 1;
+        b.classList.toggle('mine', myParts().some((p) => p.from <= toBar && p.to >= fromBar));
+      }
     });
   }
   $('sections').addEventListener('click', (e) => {
@@ -630,7 +650,7 @@ export function renderPlayer(view, song, onMeta = null) {
     $('mixer').innerHTML = score.tracks.map((t, i) => `
       <div class="mixer-row role-${roles[i]} ${i === viewTrack ? 'viewing' : ''}" data-i="${i}">
         <span class="dot role-dot"></span>
-        <div class="name">${esc(t.name)}<small>${roleName(roles[i])}</small></div>
+        <div class="name">${esc(t.name)}<small>${parts ? [...new Set(parts.filter((p) => p.track === i).map((p) => memberName(p.member)))].join(', ') || roleName(roles[i]) : roleName(roles[i])}</small></div>
         <select data-act="role" aria-label="Роль партии">${ROLES.map((r) => `<option value="${r.id}" ${r.id === roles[i] ? 'selected' : ''}>${r.short}</option>`).join('')}</select>
         <button class="btn small ${i === viewTrack ? 'on' : ''}" data-act="view" title="Показать табы этой партии">👁</button>
         <button class="btn small" data-act="mute" title="Заглушить">M</button>
@@ -676,6 +696,7 @@ export function renderPlayer(view, song, onMeta = null) {
       c.classList.toggle('on', c.dataset.role === roles[viewTrack]);
       c.style.opacity = has ? 1 : 0.35;
     });
+    view.querySelectorAll('#memberChips .chip').forEach((c) => c.classList.toggle('on', c.dataset.member === me));
     view.querySelectorAll('#mixMode .chip').forEach((c) => c.classList.toggle('on', c.dataset.mix === mixMode));
     $('readiness').value = ss.readiness[roles[viewTrack]] ?? 0;
     renderBest();
@@ -703,9 +724,77 @@ export function renderPlayer(view, song, onMeta = null) {
     api.changeTrackSolo(tr, false);
     api.changeTrackMute(tr, false);
     muted.clear();
+    timedMuted.clear();
+    if (myParts().length) {
+      // по составу группы: глушим/солируем только мои дорожки и только в моих тактах
+      const mine = [...new Set(myParts().map((p) => p.track))].map((i) => tr[i]).filter(Boolean);
+      if (mixMode === 'solo') api.changeTrackSolo(mine, true);
+      if (mixMode === 'minus') applyTimedMix(curBarAhead());
+      return;
+    }
     if (mixMode === 'minus') api.changeTrackMute([tr[viewTrack]], true);
     if (mixMode === 'solo') api.changeTrackSolo([tr[viewTrack]], true);
   }
+  const timedMuted = new Set();
+  function curBarAhead() {
+    const t = curTick() + TPQ / 4; // небольшой запас, чтобы первая нота моего такта уже не звучала
+    const i = bars.findIndex((b) => t >= b.start && t < b.end);
+    return (i < 0 ? 0 : i) + 1;
+  }
+  function applyTimedMix(bar) {
+    if (!score || mixMode !== 'minus' || !myParts().length) return;
+    const want = new Set(myParts().filter((p) => bar >= p.from && bar <= p.to).map((p) => p.track));
+    for (const t of [...timedMuted]) if (!want.has(t)) { api.changeTrackMute([score.tracks[t]], false); timedMuted.delete(t); }
+    for (const t of want) if (!timedMuted.has(t)) { api.changeTrackMute([score.tracks[t]], true); timedMuted.add(t); }
+  }
+  let lastWhoBar = -1;
+  function updLineup(bar) {
+    if (!parts) return;
+    applyTimedMix(curBarAhead());
+    if (bar === lastWhoBar) return;
+    lastWhoBar = bar;
+    const now = partsAt(bar);
+    const el = $('whoNow');
+    el.hidden = false;
+    const mineNow = now.filter((p) => p.member === me);
+    let status = '';
+    if (me) {
+      if (mineNow.length) {
+        const p = mineNow[0];
+        status = `<b class="you">▶ Твоя партия${p.note ? ' — ' + esc(p.note) : ''}</b> <span class="muted">до такта ${p.to}</span>`;
+      } else {
+        const next = myParts().filter((p) => p.from > bar).sort((a, b) => a.from - b.from)[0];
+        status = next
+          ? `<b class="wait">Твой выход через ${next.from - bar} ${plural(next.from - bar, 'такт', 'такта', 'тактов')}</b> <span class="muted">(такт ${next.from}${next.note ? ', ' + esc(next.note) : ''})</span>`
+          : `<b class="muted">Твоя партия закончилась</b>`;
+      }
+    }
+    const others = now.filter((p) => p.member !== me).map((p) => {
+      const m = members.find((x) => x.id === p.member);
+      return `<span class="role-${m?.role}"><span class="dot role-dot"></span> ${esc(memberName(p.member))}${p.note ? ` <span class="muted">${esc(p.note)}</span>` : ''}</span>`;
+    });
+    el.innerHTML = `${status}<div class="who-list">${others.join('')}</div>`;
+  }
+  function plural(n, one, few, many) {
+    const m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return one;
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+    return many;
+  }
+  $('memberChips').addEventListener('click', (e) => {
+    const c = e.target.closest('.chip');
+    if (!c || !score) return;
+    me = c.dataset.member;
+    st.profile.member = me;
+    const m = members.find((x) => x.id === me);
+    if (m) st.profile.role = m.role;
+    save();
+    lastWhoBar = -1;
+    const t = myParts()[0]?.track;
+    if (t != null && score.tracks[t]) setViewTrack(t);
+    else { setRoleChips(); toast(`У ${memberName(me)} нет партии в этой песне`); }
+    renderSections();
+  });
 
   // ---------- транспорт ----------
   $('btnPlay').addEventListener('click', () => api.playPause());
