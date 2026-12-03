@@ -1506,9 +1506,13 @@ export function renderPlayer(view, song, onMeta = null) {
   const seg = $('viewSeg');
   // ---------- Табы на весь экран ----------
   let scoreFull = false;
-  function setScoreFull(on) {
+  let sfHistory = false; // открыли табы — добавили шаг в историю, чтобы «назад» закрывал их
+  function setScoreFull(on, fromBack = false) {
     if (scoreFull === on) return;
     scoreFull = on;
+    if (on && !sfHistory) { history.pushState({ kbScoreFull: true }, '', location.href); sfHistory = true; }
+    if (!on && sfHistory) { sfHistory = false; if (!fromBack) history.back(); }
+    $('tabsFab').textContent = on ? '✕ К грифу' : '🎼 Табы';
     playerEl.style.setProperty('--tp-h', $('transport').offsetHeight + 'px');
     playerEl.classList.toggle('score-full', on);
     document.body.classList.toggle('score-full-on', on);
@@ -1536,7 +1540,9 @@ export function renderPlayer(view, song, onMeta = null) {
     if (landscapeMq.matches) { if (viewMode !== 'score') setView('focus'); setScoreFull(true); }
     else setScoreFull(false);
   };
-  $('tabsFab').addEventListener('click', () => setScoreFull(true));
+  $('tabsFab').addEventListener('click', () => setScoreFull(!scoreFull));
+  const onPop = () => { if (scoreFull) setScoreFull(false, true); };
+  window.addEventListener('popstate', onPop);
   landscapeMq.addEventListener?.('change', onOrient);
   const setView = (v) => {
     viewMode = v;
@@ -1597,7 +1603,8 @@ export function renderPlayer(view, song, onMeta = null) {
   })();
 
   return () => {
-    setScoreFull(false);
+    if (scoreFull) { scoreFull = false; playerEl.classList.remove('score-full'); document.body.classList.remove('score-full-on'); }
+    window.removeEventListener('popstate', onPop);
     landscapeMq.removeEventListener?.('change', onOrient);
     saveLast();
     destroyed = true;
