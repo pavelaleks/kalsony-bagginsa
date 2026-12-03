@@ -5,7 +5,7 @@ import { voicings } from './theory.js';
 import { micMode, micErrorText } from './music.js';
 import { isLeader, openLineupEditor } from './leader.js';
 import { recs, ROLES, songState, getState, save, addMinutes, toast, esc, READINESS, roleName } from './store.js';
-import { fretboardSVG, fretboardVerticalSVG, chordDiagramSVG, pianoSVG, findChord, detectChord, noteName, DRUM_PADS, drumPadFor } from './music.js';
+import { fretboardSVG, fretboardVerticalSVG, chordDiagramSVG, pianoSVG, findChord, detectChord, noteName, DRUM_PADS, drumPadFor, drumKitSVG, KIT_NAMES } from './music.js';
 
 const TPQ = 960; // тиков на четверть
 const AUDIO_BUFFER_MS = 800;
@@ -679,6 +679,45 @@ export function renderPlayer(view, song, onMeta = null) {
     if (scoreFull) syncScoreBar();
     drawRibbon(tick);
   }
+  // Барабаны: нарисованная установка (по умолчанию) или сетка пэдов
+  let drumView = localStorage.getItem('kb-drumview') || 'kit';
+  const kitPiece = (n) => (n.midi === 44 ? 'hhp' : n.pad === 'hho' ? 'hh' : n.pad);
+  function drumViz(el, cur, next) {
+    if (!el.querySelector('.dk')) {
+      el.innerHTML = `<div class="dk"><div class="dk-top"><b class="dk-now">—</b>
+        <span class="tabs dk-seg"><button data-dv="kit">Установка</button><button data-dv="pads">Сетка</button></span></div><div class="dk-body"></div></div>`;
+      el.querySelector('.dk-seg').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-dv]');
+        if (!b) return;
+        e.stopPropagation();
+        drumView = b.dataset.dv;
+        localStorage.setItem('kb-drumview', drumView);
+        el.querySelector('.dk-body').innerHTML = '';
+        drumViz(el, cur, next);
+      });
+    }
+    el.querySelectorAll('[data-dv]').forEach((b) => b.classList.toggle("on", b.dataset.dv === drumView));
+    const body = el.querySelector('.dk-body');
+    const notes = cur?.notes || [];
+    const order = ['kick', 'snare', 'hh', 'hhp', 'crash', 'ride', 'tom1', 'tom2', 'floor'];
+    const hit = new Set(notes.map(kitPiece));
+    const open = notes.some((n) => n.pad === 'hho');
+    el.querySelector('.dk-now').textContent = notes.length ? order.filter((p) => hit.has(p)).map((p) => (p === 'hh' && open ? 'Хай-хэт откр.' : KIT_NAMES[p])).join(' + ') : '—';
+    if (drumView === 'pads') {
+      const ph = new Set(notes.map((n) => n.pad)), pn = new Set(next?.notes.map((n) => n.pad));
+      body.innerHTML = `<div class="drumkit">${DRUM_PADS.map((p) => `<div class="pad ${ph.has(p.id) ? 'hit' : ''} ${pn.has(p.id) ? 'next' : ''}">${p.name}</div>`).join('')}</div>`;
+      return;
+    }
+    if (!body.querySelector('svg')) body.innerHTML = drumKitSVG();
+    const nx = new Set((next?.notes || []).map(kitPiece));
+    body.querySelector('svg').classList.toggle('hh-open', open);
+    body.querySelectorAll('.kp').forEach((g) => {
+      const on = hit.has(g.dataset.p);
+      g.classList.remove('on');
+      if (on) { void g.getBBox(); g.classList.add('on'); } // перезапуск вспышки даже при повторном ударе
+      g.classList.toggle('nx', !on && nx.has(g.dataset.p));
+    });
+  }
   function renderViz(ti, active, chordEv) {
     const el = $('viz');
     if (!score) return;
@@ -688,9 +727,7 @@ export function renderPlayer(view, song, onMeta = null) {
     const cur = active >= 0 ? timeline[active] : null;
     const next = timeline[ti + 1] && (!cur || timeline[ti + 1] !== cur) ? timeline[ti + 1] : timeline[active + 1];
     if (staff.isPercussion) {
-      const hit = new Set(cur?.notes.map((n) => n.pad));
-      const nx = new Set(next?.notes.map((n) => n.pad));
-      el.innerHTML = `<div class="drumkit">${DRUM_PADS.map((p) => `<div class="pad ${hit.has(p.id) ? 'hit' : ''} ${nx.has(p.id) ? 'next' : ''}">${p.name}</div>`).join('')}</div>`;
+      drumViz(el, cur, next);
       return;
     }
     const tuning = staff.tuning;
@@ -1190,6 +1227,7 @@ export function renderPlayer(view, song, onMeta = null) {
   // Это прямой жест пользователя, поэтому звук стартует и на iOS.
   // тап по грифу — крупно/обычно
   $('viz').addEventListener('click', () => {
+    if (score?.tracks[viewTrack]?.staves[0].isPercussion) return; // у барабанов крупного грифа нет
     neckZoom = !neckZoom;
     zoomWin = null;
     localStorage.setItem('kb-neck-zoom', neckZoom ? '1' : '0');
