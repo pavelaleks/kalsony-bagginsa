@@ -50,7 +50,7 @@ async function renderSongs(alive = () => true) {
       </div>
       <div class="card grid" style="gap:8px">
         <h2>Кто я в группе</h2>
-        ${lineup.members?.length ? `<div class="chips">${lineup.members.map((m) => `<button class="chip role role-${m.role} ${m.id === st.profile.member ? 'on' : ''}" data-member="${m.id}" data-role="${m.role}"><span class="dot role-dot"></span>${esc(m.name)} <span class="small" style="opacity:.7">${esc(m.instrument)}</span></button>`).join('')}</div>` : ''}
+        ${lineup.members?.length ? `<div class="chips">${lineup.members.map((m) => `<button class="chip role member-chip role-${m.role} ${m.id === st.profile.member ? 'on' : ''}" data-member="${m.id}" data-role="${m.role}"><span class="dot role-dot"></span><span><b>${esc(m.name)}</b><small>${esc(m.instrument)}</small></span></button>`).join('')}</div>` : ''}
         ${lineup.members?.length ? '' : `<div class="chips">${ROLES.map((r) => `<button class="chip role role-${r.id} ${r.id === myRole ? 'on' : ''}" data-role="${r.id}"><span class="dot role-dot"></span>${r.short}</button>`).join('')}</div>`}
         <p class="muted small">Плеер сразу откроет вашу партию, а «Без меня» выключит её — играете поверх группы.</p>
       </div>

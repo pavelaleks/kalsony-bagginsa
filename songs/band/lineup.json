@@ -4,7 +4,7 @@
       "id": "pavel",
       "name": "Павел",
       "role": "lead",
-      "instrument": "Гитара (овердрайв) / бас"
+      "instrument": "Гитара (овердрайв), бас, клавиши"
     },
     {
       "id": "nikita",
@@ -16,7 +16,7 @@
       "id": "vitalya",
       "name": "Виталя",
       "role": "bass",
-      "instrument": "Бас / гитара"
+      "instrument": "Бас, соло-гитара, ритм-гитара, овердрайв"
     },
     {
       "id": "sergey",

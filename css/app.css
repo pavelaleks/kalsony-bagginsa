@@ -379,3 +379,9 @@ details.card[open] summary { margin-bottom: 12px; }
   .player, .player[data-view] { grid-template-columns: minmax(0, 1fr) !important; }
   .stage.vertical .vneck svg { max-height: 60vh; }
 }
+
+/* Карточки участников: имя + инструменты в две строки, переносятся на узком экране */
+.member-chip { white-space: normal; text-align: left; align-items: flex-start; border-radius: 14px; padding: 8px 12px; max-width: 100%; }
+.member-chip .dot { margin-top: 5px; }
+.member-chip b { display: block; font-size: 15px; }
+.member-chip small { display: block; font-size: 12px; font-weight: 500; opacity: 0.75; line-height: 1.25; }
