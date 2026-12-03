@@ -115,6 +115,7 @@ export function renderPlayer(view, song, onMeta = null) {
       <div class="chord-strip" id="chordStrip"></div>
     </section>
 
+    <button class="tabs-fab" id="tabsFab" aria-label="Открыть табы на весь экран">🎼 Табы</button>
     <div class="score-full-bar" id="scoreFullBar">
       <button class="btn small" id="scoreClose" aria-label="Закрыть табы на весь экран">✕</button>
       <b id="sfChord">—</b><span class="muted" id="sfBar"></span>
@@ -1528,7 +1529,14 @@ export function renderPlayer(view, song, onMeta = null) {
   $('scoreClose').addEventListener('click', () => setScoreFull(false));
   // поворот телефона боком в режиме «Табы» — сразу на весь экран
   const landscapeMq = matchMedia('(orientation: landscape) and (max-height: 500px)');
-  const onOrient = () => { if (landscapeMq.matches && viewMode === 'score') setScoreFull(true); };
+  const isPhone = () => matchMedia('(max-width: 820px), (max-height: 500px)').matches;
+  // телефон боком — табы на весь экран, обратно — гриф
+  const onOrient = () => {
+    if (!isPhone()) return;
+    if (landscapeMq.matches) { if (viewMode !== 'score') setView('focus'); setScoreFull(true); }
+    else setScoreFull(false);
+  };
+  $('tabsFab').addEventListener('click', () => setScoreFull(true));
   landscapeMq.addEventListener?.('change', onOrient);
   const setView = (v) => {
     viewMode = v;
@@ -1546,6 +1554,8 @@ export function renderPlayer(view, song, onMeta = null) {
   });
   seg.addEventListener('click', (e) => e.target.dataset.v && setView(e.target.dataset.v));
   setView(viewMode);
+  if (isPhone() && landscapeMq.matches) setTimeout(() => setScoreFull(true), 300);
+  requestAnimationFrame(() => playerEl.style.setProperty('--tp-h', $('transport').offsetHeight + 'px'));
 
   // горячие клавиши
   function onKey(e) {

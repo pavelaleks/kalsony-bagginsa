@@ -792,3 +792,14 @@ body.score-full-on { overflow: hidden; }
 .player.score-full .score-wrap { top: calc(52px + env(safe-area-inset-top, 0px)) !important; left: 0 !important; right: 0 !important;
   bottom: calc(var(--tp-h, 76px) + env(safe-area-inset-bottom, 0px)) !important; width: auto !important; }
 .player.score-full .score-wrap { top: var(--sf-top, 52px) !important; }
+
+/* ---------- Телефон: переключатель «Фокус/Табы» убран, табы — кнопкой внизу справа ---------- */
+.tabs-fab { display: none; }
+@media (max-width: 820px), (max-height: 500px) {
+  .player #viewSeg { display: none !important; }
+  .tabs-fab { display: inline-flex; align-items: center; gap: 6px; position: fixed; right: 12px; z-index: 45;
+    bottom: calc(var(--tp-h, 76px) + env(safe-area-inset-bottom, 0px) + 10px);
+    padding: 10px 16px; min-height: 48px; border-radius: 999px; border: 0; font-weight: 800; font-size: 15px; cursor: pointer;
+    background: #f3efe8; color: #2a1a00; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
+  .player.score-full .tabs-fab { display: none; }
+}
