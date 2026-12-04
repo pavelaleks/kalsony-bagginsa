@@ -150,7 +150,7 @@ export function renderPlayer(view, song, onMeta = null) {
         <div class="row" style="margin-bottom:6px"><h3>Партии</h3><span class="spacer"></span><span class="muted small">👁 — показать табы</span></div>
         <div id="mixer"></div>
       </div>
-      <div class="card grid">
+      <div class="card grid rec-off" hidden>
         <div class="row"><h3>Мои дубли</h3><span class="spacer"></span><button class="btn small" id="btnRec2">⏺ Записать</button></div>
         <p class="muted small">Запись с микрофона поверх минуса (ваша партия выключается). Потом слушаете себя вместе с группой и сразу слышите, где ушли из ритма.</p>
         <div id="recList"></div>
@@ -197,7 +197,7 @@ export function renderPlayer(view, song, onMeta = null) {
     </div>
     <button class="btn small cap-btn" id="btnLoop" title="Повтор">🔁<span class="cap">Повтор</span></button>
     <button class="btn small cap-btn" id="btnTrainer" title="Тренажёр: постепенно разгоняет темп">📈<span class="cap">Разгон</span></button>
-    <button class="btn small cap-btn" id="btnRec" title="Записать себя поверх минуса">⏺<span class="cap">Запись</span></button>
+    <button class="btn small cap-btn rec-off" id="btnRec" hidden title="Записать себя поверх минуса">⏺<span class="cap">Запись</span></button>
     <span class="trainer-badge" id="trainerInfo"></span>
     <button class="btn small hide-m" id="btnMetro" title="Метроном">Метроном</button>
     <button class="btn small hide-m" id="btnCount" title="Отсчёт перед стартом">Отсчёт</button>
@@ -347,7 +347,13 @@ export function renderPlayer(view, song, onMeta = null) {
     applyMix();
     setRoleChips();
   });
-  api.renderFinished.on(() => $('scoreLoading')?.remove());
+  // после перерисовки (смена партии, размер табов) — к текущему месту, а не в начало
+  api.renderFinished.on(() => { $('scoreLoading')?.remove(); scrollTabsSoon(); });
+  let scrollT = 0;
+  function scrollTabsSoon() {
+    clearTimeout(scrollT);
+    scrollT = setTimeout(() => { try { if (!destroyed) api.scrollToCursor(); } catch {} }, 80);
+  }
   api.error.on((err) => {
     console.error(err);
     const el = $('scoreLoading') || view.querySelector('.score-wrap');
@@ -394,6 +400,8 @@ export function renderPlayer(view, song, onMeta = null) {
   api.playerPositionChanged.on((e) => {
     // распознаём, что петля прошла круг (позиция прыгнула назад)
     if (!e.isSeek && e.currentTick + TPQ < lastTick && pos.playing && loop) onPassComplete();
+    // переход (часть песни, ◀ ▶, продолжить) — табы сами прокручиваются к этому месту, даже на паузе
+    if (e.isSeek) scrollTabsSoon();
     // тап по такту вне повтора — повтор переезжает туда (тот же размер)
     if (e.isSeek && loop && bars.length) {
       const a = bars[loop.from], z = bars[loop.to];
@@ -1363,7 +1371,15 @@ export function renderPlayer(view, song, onMeta = null) {
     stage.classList.add('tapfx');
     playPauseWithSound();
   });
-  $('btnBack').addEventListener('click', () => { api.stop(); pos.tick = 0; draw(true); });
+  $('btnBack').addEventListener('click', () => {
+    // в начало песни (повтор выключается — иначе плеер держался бы внутри него); табы прокручиваются туда же
+    if (loop) clearLoop();
+    api.stop();
+    api.tickPosition = 0; pos.tick = 0; lastTick = 0;
+    draw(true);
+    scrollTabsSoon();
+    toast('В начало песни');
+  });
   const setSpeed = (pct) => {
     pct = Math.max(25, Math.min(125, pct));
     api.playbackSpeed = pct / 100;

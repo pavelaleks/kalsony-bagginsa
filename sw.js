@@ -3,7 +3,7 @@
 //  1) файлы с меткой версии (?v=…), шрифты, звуковой банк, alphaTab — из кэша (они не меняются);
 //  2) данные песен (songs/…) — сразу из кэша, свежая версия подтягивается в фоне;
 //  3) страница и всё остальное — сначала сеть (до 3 с), иначе кэш.
-const CACHE = 'kb-v32';
+const CACHE = 'kb-v33';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'vendor/alphatab/alphaTab.min.js', 'vendor/alphatab/font/Bravura.woff2', 'vendor/alphatab/font/Bravura.woff',
@@ -42,7 +42,13 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.match(e.request).then((hit) => hit || fromNetwork(e)));
     return;
   }
-  // 2) данные песен: мгновенно из кэша + обновление в фоне
+  // 2а) списки песен и состав (*.json) — сначала сеть: правки руководителя видны сразу, без сети — из кэша
+  if (p.includes('/songs/') && /(\.json|\/index\.enc|\/vault\.enc)$/.test(p)) {
+    const net = fromNetwork(e);
+    e.respondWith(withTimeout(net, 4000).catch(async () => (await caches.match(e.request, { ignoreSearch: true })) || net));
+    return;
+  }
+  // 2) файлы песен: мгновенно из кэша + обновление в фоне
   if (p.includes('/songs/')) {
     const net = fromNetwork(e);
     e.waitUntil(net.catch(() => {}));

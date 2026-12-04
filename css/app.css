@@ -472,9 +472,8 @@ button, a, .chip, .stage, select { touch-action: manipulation; }
   .player.fit[data-view="score"] .step-big b { font-size: 18px; }
 }
 /* узкие телефоны: «в начало» убираем (на начало ведёт первая часть в «Части песни»), чтобы транспорт был в одну строку */
-@media (max-width: 399px) {
-  .transport #btnBack { display: none; }
-}
+/* запись дублей пока выключена (код остался — вернуть: убрать класс rec-off) */
+.rec-off { display: none !important; }
 
 /* портретный телефон, «Фокус» с вертикальным грифом: гриф слева на всю высоту, справа — кто играет и доли */
 @media (max-width: 820px) and (orientation: portrait) {
