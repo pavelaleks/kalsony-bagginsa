@@ -72,7 +72,10 @@ export function renderPlayer(view, song, onMeta = null) {
   const memberName = (id) => members.find((m) => m.id === id)?.name || id;
   const myParts = () => (parts && me ? parts.filter((p) => p.member === me) : []);
   const partsAt = (bar) => (parts || []).filter((p) => bar >= p.from && bar <= p.to);
-  let viewMode = isMobile() ? 'focus' : 'both';
+  // телефон: «Учить» — только табы и гриф постоянного размера; компьютер — «Оба»
+  let viewMode = isMobile() ? 'learn' : 'both';
+  const TAB_SIZES = [0.8, 0.95, 1.1, 1.3];
+  let tabSize = Math.min(TAB_SIZES.length - 1, Math.max(0, +(localStorage.getItem('kb-tab-size') ?? 1)));
 
   view.innerHTML = `
   <div class="player" data-view="${viewMode}">
@@ -85,6 +88,8 @@ export function renderPlayer(view, song, onMeta = null) {
       <div class="spacer"></div>
       ${isLeader() && !song.personal ? '<button class="btn small" id="lineupBtn" title="Кто что играет (руководитель)">👥</button>' : ''}
       <button class="btn small lyr-toggle" id="lyrToggle" hidden title="Показать/скрыть слова">🎤</button>
+      <button class="btn small learn-only mix-cycle" id="mixCycle" title="Что звучит: все / без меня / только я">🎧 Все</button>
+      <button class="btn small learn-only" id="tabSize" title="Размер табов" aria-label="Размер табов">Aa</button>
       <div class="tabs" id="viewSeg">
         <button data-v="focus">Фокус</button><button data-v="score">Табы</button><button data-v="both" class="hide-m">Оба</button>
       </div>
@@ -204,7 +209,7 @@ export function renderPlayer(view, song, onMeta = null) {
   // ---------- alphaTab ----------
   const api = new alphaTab.AlphaTabApi($('alphaTab'), {
     core: { fontDirectory: 'vendor/alphatab/font/', useWorkers: true },
-    display: { scale: isMobile() ? 0.78 : 0.95, layoutMode: 'page' },
+    display: { scale: isMobile() ? TAB_SIZES[tabSize] : 0.95, layoutMode: 'page' },
     player: {
       playerMode: 'EnabledSynthesizer',
       outputMode: 'WebAudioAudioWorklets',
@@ -269,7 +274,7 @@ export function renderPlayer(view, song, onMeta = null) {
   };
   let neckMode = localStorage.getItem('kb-neck') || 'auto'; // auto | v | h
   function isVertical() {
-    if (!score) return false;
+    if (!score || viewMode === 'learn') return false;
     const st0 = score.tracks[viewTrack].staves[0];
     if (st0.isPercussion || !st0.tuning?.length || ['keys', 'vocals'].includes(roles[viewTrack])) return false;
     return neckMode === 'v' || (neckMode === 'auto' && isPortraitPhone() && playerEl.dataset.view === 'focus');
@@ -284,19 +289,36 @@ export function renderPlayer(view, song, onMeta = null) {
   let fitH = 0;
   function fitStage() {
     if (destroyed) return;
-    const on = isMobile() && (viewMode === 'focus' || viewMode === 'score');
+    const on = isMobile() && ['focus', 'score', 'learn'].includes(viewMode);
     playerEl.classList.toggle('fit', on);
     if (!on) { fitH = 0; playerEl.style.removeProperty('--fit-h'); return; }
-    const target = viewMode === 'score' ? wrap : $('stage');
+    const target = viewMode === 'focus' ? $('stage') : wrap;
     const top = target.getBoundingClientRect().top + window.scrollY;
     const bottom = $('transport').getBoundingClientRect().top; // панель закреплена внизу экрана
-    const h = Math.max(viewMode === 'score' ? 120 : 200, Math.round(bottom - top - 8));
+    // «Учить»: табы занимают всё место между строкой аккорда и грифом
+    const below = viewMode === 'learn' ? $('viz').offsetHeight + 6 : 0;
+    const h = Math.max(viewMode === 'focus' ? 200 : 120, Math.round(bottom - top - below - 8));
     if (h === fitH) return;
     fitH = h;
     playerEl.style.setProperty('--fit-h', h + 'px');
   }
   const fitObserver = 'ResizeObserver' in window ? new ResizeObserver(() => requestAnimationFrame(fitStage)) : null;
 
+  // В «Учить» у гитары и баса — только табулатура (без нотного стана): вдвое меньше места, крупнее цифры
+  const isTabTrack = (i) => {
+    const st0 = score?.tracks[i]?.staves[0];
+    return !!st0 && !st0.isPercussion && !!st0.tuning?.length && !['keys', 'vocals'].includes(roles[i]);
+  };
+  function renderTrack(i) {
+    const prof = viewMode === 'learn' && isTabTrack(i) ? alphaTab.StaveProfile.Tab : alphaTab.StaveProfile.Default;
+    const scale = isMobile() ? TAB_SIZES[tabSize] : 0.95;
+    if (api.settings.display.staveProfile !== prof || api.settings.display.scale !== scale) {
+      api.settings.display.staveProfile = prof;
+      api.settings.display.scale = scale;
+      api.updateSettings();
+    }
+    api.renderTracks([score.tracks[i]]);
+  }
   api.scoreLoaded.on((s) => {
     score = s;
     if (song.local !== false && song.format !== 'tex' && s.title && onMeta) onMeta(s.title, s.artist);
@@ -319,7 +341,7 @@ export function renderPlayer(view, song, onMeta = null) {
       if (ti >= 0) viewTrack = ti;
     }
     buildMixer();
-    api.renderTracks([s.tracks[viewTrack]]);
+    renderTrack(viewTrack);
     applyMix();
     setRoleChips();
   });
@@ -519,11 +541,16 @@ export function renderPlayer(view, song, onMeta = null) {
     });
     if (!best) return;
     best.sort((a, b) => a.tick - b.tick);
-    // строки: новая строка после паузы длиннее половинной или когда набралось ~7 слов
+    // строки — как в тексте песни: по точкам и паузам, длинные — по запятой; никогда не посреди слова («Сосе-|ди»)
     let line = null;
     for (const w of best) {
-      const gap = line ? w.tick - (line.words[line.words.length - 1].tick + line.words[line.words.length - 1].dur) : Infinity;
-      if (!line || gap > TPQ * 1.5 || line.words.length >= 9) {
+      const prev = line?.words[line.words.length - 1];
+      const gap = prev ? w.tick - (prev.tick + prev.dur) : Infinity;
+      const len = line ? line.words.reduce((a, x) => a + x.text.length, 0) : 0;
+      const midWord = prev && /-$/.test(prev.text);
+      const stop = prev && /[.!?…;:]["»)]?$/.test(prev.text);
+      const comma = prev && /,["»)]?$/.test(prev.text);
+      if (!line || (!midWord && ((gap > TPQ * 1.5 && len >= 14) || gap > TPQ * 4 || stop || (comma && len > 24) || len > 44))) {
         line = { start: w.tick, end: w.tick + w.dur, words: [] };
         lyricLines.push(line);
       }
@@ -538,7 +565,7 @@ export function renderPlayer(view, song, onMeta = null) {
   // слог «при-» + «вет» склеиваем без пробела
   const joinWords = (ws, cur) => ws.map((w, i) => {
     const glue = /-$/.test(w.text);
-    const t = esc(w.text.replace(/-$/, ''));
+    const t = esc(w.text.replace(/-$/, '').replace(/\+/g, ' ')); // «в+ночь» в табах Songsterr — это «в ночь»
     const cls = cur == null ? '' : i < cur ? 'sung' : i === cur ? 'now' : '';
     return `<span class="${cls}">${t}</span>${glue ? '' : ' '}`;
   }).join('');
@@ -546,7 +573,11 @@ export function renderPlayer(view, song, onMeta = null) {
     if (!lyrOn || !lyricLines.length) return;
     // текущая строка: та, что звучит, или ближайшая следующая (показываем заранее)
     let li = lyricLines.findIndex((l) => tick < l.end + TPQ / 2);
-    if (li < 0) li = lyricLines.length - 1;
+    if (li < 0) {
+      // слова закончились — не держим на экране последнюю строку до конца песни
+      if (lastLyrKey !== 'end') { lastLyrKey = 'end'; $('lyrics').innerHTML = '<div class="lyr-wait">♪ дальше без слов</div>'; }
+      return;
+    }
     const line = lyricLines[li];
     let cur = -1;
     line.words.forEach((w, i) => { if (tick + 40 >= w.tick) cur = i; });
@@ -758,6 +789,10 @@ export function renderPlayer(view, song, onMeta = null) {
       return;
     }
     const maxFret = Math.max(0, ...timeline.map((x) => Math.max(...x.notes.map((n) => n.f || 0))));
+    if (viewMode === 'learn' && isMobile()) {
+      learnNeck(el, { tuning, maxFret, ti, active, cur, next, chordEv, role, color });
+      return;
+    }
     const vertical = isVertical();
     let frets = Math.min(24, Math.max(vertical ? 7 : el.clientWidth < 520 ? 7 : 12, maxFret + 1));
     let startFret = 0;
@@ -795,6 +830,56 @@ export function renderPlayer(view, song, onMeta = null) {
     el.innerHTML = vertical
       ? `<div class="vneck">${fretboardVerticalSVG({ tuning, frets, startFret, big: neckZoom, marks, activeStrings, activeColor: color })}</div>`
       : `<div class="fb-wrap">${fretboardSVG({ tuning, frets, startFret, marks, activeStrings, activeColor: color })}</div>`;
+  }
+
+  // «Учить» на телефоне: гриф всегда одного размера (лады не сжимаются и не растягиваются),
+  // а если партия уходит выше по грифу — он плавно сдвигается вбок, как камера за рукой
+  const LN_K = 0.8; // масштаб чертежа fretboardSVG: лад ≈ 46 px
+  let lnFrets = 0;
+  function learnNeck(el, { tuning, maxFret, ti, active, cur, next, chordEv, role, color }) {
+    if (!el.querySelector('.ln')) {
+      el.innerHTML = '<div class="ln"><div class="ln-scroll"><div class="ln-board"></div></div><div class="ln-open"></div></div>';
+      el.querySelector('.ln-scroll').addEventListener('scroll', (e) => el.querySelector('.ln').classList.toggle('panned', e.target.scrollLeft > 24), { passive: true });
+    }
+    const scroller = el.querySelector('.ln-scroll'), board = el.querySelector('.ln-board');
+    const frets = Math.max(5, Math.min(24, maxFret + 1));
+    const W = 100 + frets * 58;
+    // если вся партия помещается — гриф на всю ширину; размер фиксируется на всю песню
+    if (lnFrets !== frets || !board.style.width) {
+      lnFrets = frets;
+      board.style.width = Math.round(W * Math.max(LN_K, (scroller.clientWidth || 340) / W)) + 'px';
+    }
+    const k = board.offsetWidth / W;
+    const marks = [];
+    if (tuning.length === 6 && chordEv && role !== 'lead') {
+      chordShape(chordEv)?.frets.forEach((f, i) => { if (f > 0) marks.push({ s: i + 1, f, color, ring: true, r: 12, opacity: 0.3 }); });
+    }
+    next?.notes.forEach((n) => n.s && marks.push({ s: n.s, f: n.f, color: '#f1e9df', ring: true, dash: true, r: 13, opacity: 0.6 }));
+    cur?.notes.forEach((n) => n.s && marks.push({ s: n.s, f: n.f, color, r: 14, glow: true, label: n.dead ? '×' : String(n.f) }));
+    const activeStrings = (cur?.notes || []).map((n) => n.s).filter(Boolean);
+    board.innerHTML = fretboardSVG({ tuning, frets, marks, activeStrings, activeColor: color });
+    // струны с названиями и открытые ноты — всегда видны слева, даже когда гриф сдвинут
+    const n = tuning.length, H = 44 + 26 * (n - 1) + 18;
+    const openS = new Set((cur?.notes || []).filter((x) => x.s && x.f === 0 && !x.dead).map((x) => x.s));
+    el.querySelector('.ln-open').innerHTML = `<svg viewBox="0 0 40 ${H}" style="height:${Math.round(H * k)}px">${tuning.map((m, i) => {
+      const y = 22 + i * 26;
+      return openS.has(i + 1)
+        ? `<circle cx="22" cy="${y}" r="12" fill="#14110f" stroke="${color}" stroke-width="3"/><text x="22" y="${y + 4}" fill="${color}" font-size="11" font-weight="800" text-anchor="middle" font-family="sans-serif">0</text>`
+        : `<text x="12" y="${y + 4}" fill="#a89a8b" font-size="12" font-weight="700" font-family="sans-serif">${noteName(m)}</text>`;
+    }).join('')}</svg>`;
+    // сдвиг: держим в кадре ноты текущего и следующего такта; двигаем, только когда они выходят за край
+    const fw = (W - 70) / (frets + 0.5);
+    const xOf = (f) => (54 + (f - 0.5) * fw) * k;
+    const tick = curTick(), span = bars[0] ? bars[0].end - bars[0].start : TPQ * 4;
+    const near = [];
+    for (let i = Math.max(0, ti); i < timeline.length && timeline[i].tick < tick + span; i++) timeline[i].notes.forEach((x) => x.f > 0 && near.push(x.f));
+    if (!near.length) return;
+    const vw = scroller.clientWidth, sl = scroller.scrollLeft;
+    const lo = xOf(Math.min(...near)) - fw * k * 0.7, hi = xOf(Math.max(...near)) + fw * k * 0.7;
+    if (lo < sl + (sl > 0 ? 40 : 0) || hi > sl + vw) {
+      const left = hi - lo > vw - 40 ? lo - 40 : lo - 40 - (vw - 40 - (hi - lo)) * 0.35;
+      scroller.scrollTo({ left: Math.max(0, Math.round(left)), behavior: pos.playing ? 'smooth' : 'auto' });
+    }
   }
 
   // бегущая лента (как в видео-уроках): неподвижная линия, ноты едут справа налево
@@ -1075,8 +1160,9 @@ export function renderPlayer(view, song, onMeta = null) {
     if (bars.length) {
       pendingRestore = { tick: curTick(), play: pos.playing, until: performance.now() + 4000 };
     }
-    api.renderTracks([score.tracks[i]]);
+    renderTrack(i);
     timeline = trackTimeline(i);
+    lnFrets = 0;
 
     currentBeatIdx = -2;
     applyMix();
@@ -1092,6 +1178,8 @@ export function renderPlayer(view, song, onMeta = null) {
     });
     view.querySelectorAll('#memberChips .chip').forEach((c) => c.classList.toggle('on', c.dataset.member === me));
     view.querySelectorAll('#mixMode .chip').forEach((c) => c.classList.toggle('on', c.dataset.mix === mixMode));
+    $('mixCycle').textContent = { all: '🎧 Все', minus: '🎧 Без меня', solo: '🎧 Только я' }[mixMode];
+    $('mixCycle').classList.toggle('on', mixMode !== 'all');
     $('readiness').value = ss.readiness[roles[viewTrack]] ?? 0;
     renderBest();
   }
@@ -1103,6 +1191,18 @@ export function renderPlayer(view, song, onMeta = null) {
     st.profile.role = c.dataset.role;
     save();
     setViewTrack(i);
+  });
+  $('mixCycle').addEventListener('click', () => {
+    view.querySelector(`#mixMode [data-mix="${{ all: 'minus', minus: 'solo', solo: 'all' }[mixMode]}"]`)?.click();
+  });
+  // размер табов: 4 ступени, запоминается; меняется только по кнопке, сам по себе — никогда
+  $('tabSize').addEventListener('click', () => {
+    if (!score) return;
+    tabSize = (tabSize + 1) % TAB_SIZES.length;
+    localStorage.setItem('kb-tab-size', tabSize);
+    if (bars.length) pendingRestore = { tick: curTick(), play: pos.playing, until: performance.now() + 4000 };
+    renderTrack(viewTrack);
+    toast(`Размер табов: ${['мелко', 'обычно', 'крупно', 'очень крупно'][tabSize]}`);
   });
   $('mixMode').addEventListener('click', (e) => {
     const c = e.target.closest('.chip');
@@ -1246,6 +1346,7 @@ export function renderPlayer(view, song, onMeta = null) {
   // тап по грифу — крупно/обычно
   $('viz').addEventListener('click', () => {
     if (score?.tracks[viewTrack]?.staves[0].isPercussion) return; // у барабанов крупного грифа нет
+    if (viewMode === 'learn') return; // в «Учить» гриф и так постоянного размера
     neckZoom = !neckZoom;
     zoomWin = null;
     localStorage.setItem('kb-neck-zoom', neckZoom ? '1' : '0');
@@ -1602,8 +1703,9 @@ export function renderPlayer(view, song, onMeta = null) {
   }
   // первый тап по табам (не на весь экран) — разворачиваем, а не перематываем
   // (на компьютере тап по нотам по-прежнему сразу перематывает — там места хватает)
-  wrap.addEventListener('pointerdown', (e) => { if (!scoreFull && isMobile()) { e.stopPropagation(); e.preventDefault(); } }, true);
-  wrap.addEventListener('click', (e) => { if (!scoreFull && isMobile()) { e.stopPropagation(); e.preventDefault(); setScoreFull(true); } }, true);
+  // в «Учить» табы и так на экране: тап по нотам сразу переходит туда
+  wrap.addEventListener('pointerdown', (e) => { if (!scoreFull && isMobile() && viewMode !== 'learn') { e.stopPropagation(); e.preventDefault(); } }, true);
+  wrap.addEventListener('click', (e) => { if (!scoreFull && isMobile() && viewMode !== 'learn') { e.stopPropagation(); e.preventDefault(); setScoreFull(true); } }, true);
   $('scoreClose').addEventListener('click', () => setScoreFull(false));
   // поворот телефона боком в режиме «Табы» — сразу на весь экран
   const landscapeMq = matchMedia('(orientation: landscape) and (max-height: 500px)');
@@ -1611,7 +1713,7 @@ export function renderPlayer(view, song, onMeta = null) {
   // телефон боком — табы на весь экран, обратно — гриф
   const onOrient = () => {
     if (!isPhone()) return;
-    if (landscapeMq.matches) { if (viewMode !== 'score') setView('focus'); setScoreFull(true); }
+    if (landscapeMq.matches) { if (viewMode !== 'score' && viewMode !== 'learn') setView('focus'); setScoreFull(true); }
     else setScoreFull(false);
   };
   $('tabsFab').addEventListener('click', () => setScoreFull(!scoreFull));
@@ -1625,7 +1727,7 @@ export function renderPlayer(view, song, onMeta = null) {
     seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
     requestAnimationFrame(() => { updStageLayout(); draw(true); });
   };
-  if (fitObserver) [view.querySelector('.player-head'), view.querySelector('.player-roles'), $('stage')].forEach((el) => fitObserver.observe(el));
+  if (fitObserver) [view.querySelector('.player-head'), view.querySelector('.player-roles'), $('stage'), view.querySelector('.stage-top'), $('viz'), $('whoNow'), $('lyrics')].forEach((el) => fitObserver.observe(el));
   $('neckToggle').addEventListener('click', () => {
     neckMode = isVertical() ? 'h' : 'v';
     localStorage.setItem('kb-neck', neckMode);

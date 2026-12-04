@@ -56,6 +56,13 @@
         "note": "перебор в брейкдауне"
       },
       {
+        "member": "nikita",
+        "track": 2,
+        "from": 89,
+        "to": 103,
+        "note": "квинты под соло и концовка"
+      },
+      {
         "member": "pavel",
         "track": 3,
         "from": 5,
@@ -85,10 +92,10 @@
       },
       {
         "member": "pavel",
-        "track": 2,
+        "track": 3,
         "from": 89,
-        "to": 103,
-        "note": "соло и концовка"
+        "to": 101,
+        "note": "соло"
       },
       {
         "member": "pavel",
