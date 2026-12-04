@@ -976,6 +976,10 @@ body.score-full-on { overflow: hidden; }
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #memberChips .chip .role-dot, #roleChips .chip .role-dot { flex: none; width: 8px; height: 8px; }
   .player.fit #memberChips, .player.fit #roleChips { flex: 1 1 auto; }
+  /* пятый (гость) — кнопки плотнее, без точек */
+  #memberChips:has(.chip:nth-child(5)) { gap: 4px; }
+  #memberChips:has(.chip:nth-child(5)) .chip { padding: 8px 2px; font-size: 14px; }
+  #memberChips:has(.chip:nth-child(5)) .chip .role-dot { display: none; }
 }
 .lbl-s { display: none; }
 @media (max-width: 820px), (max-height: 500px) and (orientation: landscape) {

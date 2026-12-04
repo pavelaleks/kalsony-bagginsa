@@ -23,6 +23,13 @@
       "name": "Сергей",
       "role": "drums",
       "instrument": "Барабаны"
+    },
+    {
+      "id": "guest",
+      "name": "Гость",
+      "role": "keys",
+      "instrument": "Пятый участник, если пригласим: партии, которые не играет основной состав (гармошка, клавиши…)",
+      "guest": true
     }
   ],
   "songs": {
@@ -267,21 +274,21 @@
         "note": "барабаны"
       },
       {
-        "member": "pavel",
+        "member": "guest",
         "track": 5,
         "from": 9,
         "to": 24,
         "note": "губная гармошка"
       },
       {
-        "member": "pavel",
+        "member": "guest",
         "track": 5,
         "from": 56,
         "to": 72,
         "note": "губная гармошка"
       },
       {
-        "member": "pavel",
+        "member": "guest",
         "track": 5,
         "from": 104,
         "to": 120,

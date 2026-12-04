@@ -120,7 +120,7 @@ export function renderPlayer(view, song, onMeta = null) {
     </div>
     <div class="player-roles">
       <span class="muted small">Партия:</span>
-      <div class="chips scroll" id="memberChips" hidden>${(song.members || []).map((m) => `<button class="chip role role-${m.role}" data-member="${m.id}"><span class="dot role-dot"></span>${esc(m.name)}</button>`).join('')}</div>
+      <div class="chips scroll" id="memberChips" hidden>${(song.members || []).filter((m) => !m.guest || parts?.some((p) => p.member === m.id)).map((m) => `<button class="chip role role-${m.role}" data-member="${m.id}"><span class="dot role-dot"></span>${esc(m.name)}</button>`).join('')}</div>
       <div class="chips scroll" id="roleChips">${ROLES.map((r) => `<button class="chip role role-${r.id}" data-role="${r.id}"><span class="dot role-dot"></span><span class="lbl-l">${r.short}</span><span class="lbl-s">${{ drums: 'Удар.', keys: 'Клав.' }[r.id] || r.short}</span></button>`).join('')}</div>
       <div class="chips" id="mixMode">
         <button class="chip" data-mix="all">Все</button>
