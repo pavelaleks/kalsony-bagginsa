@@ -900,7 +900,8 @@ body.score-full-on { overflow: hidden; }
   .player-head .learn-only { min-height: 44px; min-width: 44px; padding: 4px 10px; font-size: 14px; font-weight: 800; white-space: nowrap; }
   .player .mix-cycle.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   .player[data-view="learn"], .player.fit[data-view="learn"] { grid-template-columns: minmax(0, 1fr) !important;
-    grid-template-areas: "head" "roles" "top" "who" "lyr" "score" "viz" "side" !important; gap: 6px; }
+    grid-template-areas: "head" "roles" "top" "loop" "who" "lyr" "score" "viz" "side" !important; gap: 6px; }
+  .player[data-view="learn"] .loop-bar { grid-area: loop; }
   .player[data-view="learn"] #mixMode, .player[data-view="learn"]:not(.score-full) .tabs-fab { display: none !important; }
   .player.score-full .sf-hint { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .player[data-view="learn"] .player-head h1 { font-size: 16px; }
@@ -940,8 +941,31 @@ body.score-full-on { overflow: hidden; }
   /* барабанщику ноты не нужны: установка + бегущие кружки по дорожкам (бочка, малый, хай-хэт…) */
   .player.is-drum[data-view="learn"] .score-wrap { display: none !important; }
   .player.is-drum[data-view="learn"], .player.fit.is-drum[data-view="learn"] {
-    grid-template-areas: "head" "roles" "top" "who" "lyr" "viz" "rib" "score" "side" !important; }
+    grid-template-areas: "head" "roles" "top" "loop" "who" "lyr" "viz" "rib" "score" "side" !important; }
   .player.is-drum[data-view="learn"] .ribbon { display: block !important; grid-area: rib; }
   .player.fit.is-drum[data-view="learn"] .viz .dk-body svg.kit-svg { max-height: 24vh; }
   .player.fit.is-drum[data-view="learn"] .viz .dk-top .tabs button { min-height: 34px; padding: 4px 12px; }
 }
+
+/* ---------- Повтор и разгон: панель над табами ---------- */
+.loop-bar { display: grid; gap: 5px; padding: 6px 8px; border-radius: 12px; background: rgba(70, 209, 192, 0.1); border: 1px solid rgba(70, 209, 192, 0.45); min-width: 0; }
+.loop-bar[hidden] { display: none !important; }
+.lb-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.lb-row > b { color: var(--bass); font-size: 16px; white-space: nowrap; }
+.lb-sec { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.lb-row .btn.small { min-width: 38px; min-height: 36px; padding: 4px 8px; flex: none; }
+.lb-scope { overflow-x: auto; scrollbar-width: none; }
+.lb-scope .chip { flex: none; min-height: 32px; padding: 4px 11px; font-size: 13px; }
+.lb-scope .chip.on { background: var(--bass); color: #062421; border-color: var(--bass); }
+.lb-train { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.lb-train b { font-size: 17px; color: var(--accent); }
+.lb-steps { display: flex; gap: 3px; flex: 1; }
+.lb-steps u { flex: 1; height: 5px; border-radius: 3px; background: #3a322b; text-decoration: none; }
+.lb-steps u.done { background: var(--accent); opacity: 0.6; }
+.lb-steps u.cur { background: var(--accent); }
+.player[data-view="learn"] .step-big { display: none !important; }
+/* на весь экран: повтор виден над табами */
+.player.score-full .loop-bar:not([hidden]) { position: fixed; left: 0; right: 0; z-index: 62; top: var(--sf-top, 52px); background: #12302c; border-radius: 0; }
+.player.score-full .loop-bar .lb-scope { display: none; }
+.player.score-full.has-loop .score-wrap { top: calc(var(--sf-top, 52px) + var(--lb-h, 0px)) !important; }
+.player.score-full #sfBar { white-space: nowrap; }

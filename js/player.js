@@ -115,6 +115,7 @@ export function renderPlayer(view, song, onMeta = null) {
         </div>
         <div class="chord-diag" id="chordDiag"></div>
       </div>
+      <div class="loop-bar" id="loopBar" hidden></div>
       <div class="step-big" id="stepBig" hidden></div>
       <div class="lyrics" id="lyrics" hidden></div>
       <div class="who-now" id="whoNow" hidden></div>
@@ -235,6 +236,7 @@ export function renderPlayer(view, song, onMeta = null) {
   let pos = { tick: 0, at: performance.now(), tempo: 120, playing: false, endTick: 1 };
   let lastTick = 0;
   let loopSection = -1;
+  let loop = null; // текущий повтор (см. «Повтор» ниже)
   let trainer = null; // {steps:[..], i, passes, need}
   let currentBeatIdx = -1;
   let destroyed = false;
@@ -391,7 +393,12 @@ export function renderPlayer(view, song, onMeta = null) {
   });
   api.playerPositionChanged.on((e) => {
     // распознаём, что петля прошла круг (позиция прыгнула назад)
-    if (!e.isSeek && e.currentTick + TPQ < lastTick && pos.playing) onPassComplete();
+    if (!e.isSeek && e.currentTick + TPQ < lastTick && pos.playing && loop) onPassComplete();
+    // тап по такту вне повтора — повтор переезжает туда (тот же размер)
+    if (e.isSeek && loop && bars.length) {
+      const a = bars[loop.from], z = bars[loop.to];
+      if (a && z && (e.currentTick < a.start || e.currentTick >= z.end)) setTimeout(() => moveLoopTo(e.currentTick), 0);
+    }
     lastTick = e.currentTick;
     pos = { ...pos, tick: e.currentTick, at: performance.now(), tempo: e.modifiedTempo || e.originalTempo || 120, endTick: e.endTick || 1 };
     $('time').textContent = `${fmt(e.currentTime)} / ${fmt(e.endTime)}`;
@@ -575,9 +582,11 @@ export function renderPlayer(view, song, onMeta = null) {
     let li = lyricLines.findIndex((l) => tick < l.end + TPQ / 2);
     if (li < 0) {
       // слова закончились — не держим на экране последнюю строку до конца песни
-      if (lastLyrKey !== 'end') { lastLyrKey = 'end'; $('lyrics').innerHTML = '<div class="lyr-wait">♪ дальше без слов</div>'; }
+      // слова закончились — прячем окошко, место нужнее табам
+      if (lastLyrKey !== 'end') { lastLyrKey = 'end'; $('lyrics').hidden = true; }
       return;
     }
+    if ($('lyrics').hidden) $('lyrics').hidden = false;
     const line = lyricLines[li];
     let cur = -1;
     line.words.forEach((w, i) => { if (tick + 40 >= w.tick) cur = i; });
@@ -617,7 +626,9 @@ export function renderPlayer(view, song, onMeta = null) {
   const curTick = () => {
     if (!pos.playing) return pos.tick;
     const dt = performance.now() - pos.at;
-    return Math.min(pos.tick + (dt * pos.tempo * TPQ) / 60000, pos.endTick);
+    const t = Math.min(pos.tick + (dt * pos.tempo * TPQ) / 60000, pos.endTick);
+    // в повторе не «заглядываем» за его конец, пока плеер не прыгнул в начало
+    return loop && bars[loop.to] && pos.tick < bars[loop.to].end ? Math.min(t, bars[loop.to].end - 1) : t;
   };
   const findIdx = (arr, tick) => {
     let lo = 0, hi = arr.length - 1, ans = -1;
@@ -1027,21 +1038,12 @@ export function renderPlayer(view, song, onMeta = null) {
     const tick = curTick();
     if (tick >= s.start && tick < s.end && loopSection !== i) {
       // уже здесь → зациклить
-      loopSection = i;
-      const r = new alphaTab.synth.PlaybackRange();
-      r.startTick = s.start; r.endTick = s.end;
-      api.playbackRange = r;
-      api.isLooping = true;
-      $('btnLoop').classList.add('on');
-      toast(`Повторяем «${s.name}»`);
+      setLoop('part', s.start);
     } else if (loopSection === i) {
-      loopSection = -1;
-      api.playbackRange = null;
-      api.isLooping = false;
-      $('btnLoop').classList.remove('on');
-      toast('Повтор части выключен');
+      clearLoop();
+      toast('Повтор выключен');
     } else {
-      if (loopSection >= 0) { loopSection = -1; api.playbackRange = null; }
+      if (loop) clearLoop();
       api.tickPosition = s.start;
     }
     renderSections();
@@ -1096,15 +1098,11 @@ export function renderPlayer(view, song, onMeta = null) {
   let startApplied = false;
   // Сразу к делу: «Учить рифф» (петля на риффе, 60%) или «Продолжить» (то же место и скорость)
   function loopBars(from, to) {
-    const a = bars.find((b) => b.scoreBar === from), z = [...bars].reverse().find((b) => b.scoreBar === to);
-    if (!a || !z) return false;
-    const r = new alphaTab.synth.PlaybackRange();
-    r.startTick = a.start; r.endTick = z.end;
-    api.playbackRange = r;
-    api.isLooping = true;
-    $('btnLoop').classList.add('on');
-    api.tickPosition = a.start;
-    pos.tick = a.start;
+    const a = bars.findIndex((b) => b.scoreBar === from), z = bars.length - 1 - [...bars].reverse().findIndex((b) => b.scoreBar === to);
+    if (a < 0 || z >= bars.length) return false;
+    applyLoop(a, z, 'riff');
+    api.tickPosition = bars[a].start;
+    pos.tick = bars[a].start;
     return true;
   }
   function showLineupEditor() {
@@ -1384,26 +1382,108 @@ export function renderPlayer(view, song, onMeta = null) {
     if (!b) return;
     if (b.dataset.sp !== 'slow') return setSpeed(+b.dataset.sp);
     // «Учить медленно»: зацикливаем текущую часть и разгоняем 50 → 100 %
-    const tick = curTick();
-    const i = sections.findIndex((x) => tick >= x.start && tick < x.end);
-    const sec = sections[i >= 0 ? i : 0];
-    if (sec) {
-      loopSection = sections.indexOf(sec);
-      const r = new alphaTab.synth.PlaybackRange();
-      r.startTick = sec.start; r.endTick = sec.end;
-      api.playbackRange = r;
-      api.tickPosition = sec.start;
-      renderSections();
-    }
+    if (!loop) setLoop('part');
     trainer = null;
     startTrainer(50);
   });
   $('spMinus').addEventListener('click', () => setSpeed(+$('speed').value - 5));
   $('spPlus').addEventListener('click', () => setSpeed(+$('speed').value + 5));
+  // ---------- Повтор: часть песни или 1/2/4 такта с текущего места ----------
+  // loop = {from, to, scope} — индексы в bars[]; scope: part | 1 | 2 | 4 | riff (объявлен вверху)
+  let loopScope = localStorage.getItem('kb-loop-scope') || 'part';
+  const barIdxAt = (tick) => { const i = bars.findIndex((b) => tick >= b.start && tick < b.end); return i < 0 ? (tick >= (bars[bars.length - 1]?.end ?? 0) ? bars.length - 1 : 0) : i; };
+  const secIdxAt = (tick) => Math.max(0, sections.findIndex((x) => tick >= x.start && tick < x.end));
+  function applyLoop(from, to, scope) {
+    from = Math.max(0, Math.min(bars.length - 1, from));
+    to = Math.max(from, Math.min(bars.length - 1, to));
+    const r = new alphaTab.synth.PlaybackRange();
+    r.startTick = bars[from].start; r.endTick = bars[to].end;
+    api.playbackRange = r;
+    api.isLooping = true;
+    loop = { from, to, scope };
+    loopSection = sections.findIndex((x) => x.start === r.startTick && x.end === r.endTick);
+    const t = curTick();
+    if (t < r.startTick || t >= r.endTick) { api.tickPosition = r.startTick; pos.tick = r.startTick; }
+    $('btnLoop').classList.add('on');
+    renderLoopBar();
+    renderSections();
+    draw(true);
+  }
+  // scope — что повторять; anchor — с какого места (по умолчанию: где сейчас играет)
+  function setLoop(scope, anchor = curTick()) {
+    if (!bars.length) return;
+    loopScope = scope;
+    if (scope !== 'riff') localStorage.setItem('kb-loop-scope', scope);
+    if (scope === 'part' && sections.length) {
+      const sec = sections[secIdxAt(anchor)];
+      return applyLoop(barIdxAt(sec.start), barIdxAt(sec.end - 1), 'part');
+    }
+    const n = +scope || 2, from = barIdxAt(anchor);
+    applyLoop(from, from + n - 1, String(n));
+  }
+  function moveLoopTo(tick) {
+    if (!loop) return;
+    if (loop.scope === 'part' || loop.scope === 'riff') return setLoop(loop.scope === 'riff' ? 'part' : 'part', tick);
+    setLoop(loop.scope, tick);
+  }
+  function shiftLoop(dir) {
+    if (!loop) return;
+    if (loop.scope === 'part') {
+      const i = secIdxAt(bars[loop.from].start) + dir;
+      if (i < 0 || i >= sections.length) return;
+      setLoop('part', sections[i].start);
+    } else {
+      const len = loop.to - loop.from + 1;
+      const from = Math.max(0, Math.min(bars.length - len, loop.from + dir * len));
+      applyLoop(from, from + len - 1, loop.scope);
+      api.tickPosition = bars[from].start; pos.tick = bars[from].start;
+    }
+    if (trainer) { trainer.passes = 0; updTrainer(); }
+  }
+  function clearLoop() {
+    loop = null;
+    loopSection = -1;
+    api.playbackRange = null;
+    api.isLooping = false;
+    $('btnLoop').classList.remove('on');
+    stopTrainer();
+    renderLoopBar();
+    renderSections();
+  }
+  function renderLoopBar() {
+    const el = $('loopBar');
+    el.hidden = !loop;
+    playerEl.classList.toggle('has-loop', !!loop);
+    if (!loop) { el.innerHTML = ''; fitStage(); return; }
+    const a = bars[loop.from], z = bars[loop.to];
+    const sec = sections[secIdxAt(a.start)];
+    const what = a.scoreBar === z.scoreBar ? `такт ${a.scoreBar}` : `такты ${a.scoreBar}–${z.scoreBar}`;
+    const sc = (v, t) => `<button class="chip${loop.scope === v ? ' on' : ''}" data-lb="${v}">${t}</button>`;
+    const tr = trainer
+      ? `<div class="lb-train"><b>📈 ${trainer.steps[trainer.i]}%</b><span>круг ${trainer.passes + 1}/${trainer.need}</span>
+          <i class="lb-steps">${trainer.steps.map((p, i) => `<u class="${i < trainer.i ? 'done' : i === trainer.i ? 'cur' : ''}"></u>`).join('')}</i></div>`
+      : '';
+    el.innerHTML = `<div class="lb-row"><b>🔁 ${what}</b><span class="muted lb-sec">${esc(sec?.name || '')}</span><span class="spacer"></span>
+        <button class="btn small" data-lb="prev" aria-label="Повтор раньше">◀</button><button class="btn small" data-lb="next" aria-label="Повтор дальше">▶</button>
+        <button class="btn small" data-lb="off" aria-label="Выключить повтор">✕</button></div>
+      <div class="lb-row lb-scope">${sc('part', 'Вся часть')}${sc('4', '4 такта')}${sc('2', '2 такта')}${sc('1', '1 такт')}</div>${tr}`;
+    fitStage();
+    requestAnimationFrame(() => playerEl.style.setProperty('--lb-h', el.offsetHeight + 'px'));
+  }
+  $('loopBar').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lb]');
+    if (!b || !loop) return;
+    e.stopPropagation();
+    const v = b.dataset.lb;
+    if (v === 'off') { clearLoop(); toast('Повтор выключен'); }
+    else if (v === 'prev') shiftLoop(-1);
+    else if (v === 'next') shiftLoop(1);
+    else { setLoop(v, bars[loop.from].start); if (trainer) { trainer.passes = 0; updTrainer(); } }
+  });
   $('btnLoop').addEventListener('click', () => {
-    api.isLooping = !api.isLooping;
-    $('btnLoop').classList.toggle('on', api.isLooping);
-    toast(api.isLooping ? 'Повтор включён. Выделите такты мышкой/пальцем на табах или выберите часть.' : 'Повтор выключен');
+    if (loop) { clearLoop(); toast('Повтор выключен'); return; }
+    setLoop(loopScope === 'riff' ? 'part' : loopScope);
+    toast('Повтор: выберите, что крутить — часть или 1–4 такта. Тап по другому такту — повтор переедет туда');
   });
   $('btnMetro').addEventListener('click', (e) => {
     api.metronomeVolume = api.metronomeVolume > 0 ? 0 : 1;
@@ -1413,14 +1493,18 @@ export function renderPlayer(view, song, onMeta = null) {
     api.countInVolume = api.countInVolume > 0 ? 0 : 1;
     e.target.classList.toggle('on', api.countInVolume > 0);
   });
+  function stopTrainer() {
+    if (!trainer) return;
+    trainer = null;
+    $('btnTrainer').classList.remove('on');
+    $('trainerInfo').textContent = '';
+    $('stepBig').hidden = true;
+    renderLoopBar();
+  }
   $('btnTrainer').addEventListener('click', () => {
-    if (trainer) {
-      trainer = null;
-      $('btnTrainer').classList.remove('on');
-      $('trainerInfo').textContent = '';
-      $('stepBig').hidden = true;
-      return;
-    }
+    if (trainer) { stopTrainer(); toast('Разгон выключен — повтор остаётся'); return; }
+    // разгон всегда на коротком куске: если повтор не выбран — берём текущую часть
+    if (!loop) setLoop(loopScope === 'riff' ? 'part' : loopScope);
     startTrainer();
   });
   function startTrainer(forceStart) {
@@ -1431,11 +1515,9 @@ export function renderPlayer(view, song, onMeta = null) {
     steps.push(100);
     trainer = { steps, i: 0, passes: 0, need: 2 };
     setSpeed(steps[0]);
-    api.isLooping = true;
-    $('btnLoop').classList.add('on');
     $('btnTrainer').classList.add('on');
     updTrainer();
-    toast(`Разгон: ${steps.join('% → ')}%. По 2 круга на каждой ступени.`);
+    toast(`Разгон: ${steps.join(' → ')}%. Каждая ступень — 2 круга, потом быстрее.`);
   }
   function updTrainer() {
     const big = $('stepBig');
@@ -1444,6 +1526,7 @@ export function renderPlayer(view, song, onMeta = null) {
     const pct = trainer.steps[trainer.i];
     big.innerHTML = `<span>Шаг ${trainer.i + 1} из ${trainer.steps.length}</span><b>${pct >= 100 ? 'Полный темп' : pct + '% темпа'}</b><i>круг ${trainer.passes + 1} из ${trainer.need}</i>`;
     $('trainerInfo').textContent = `Шаг ${trainer.i + 1} из ${trainer.steps.length} · круг ${trainer.passes + 1}/${trainer.need}`;
+    renderLoopBar();
   }
   function onPassComplete() {
     const role = roles[viewTrack];
@@ -1465,9 +1548,7 @@ export function renderPlayer(view, song, onMeta = null) {
         } else {
           toast('🏆 Разгон завершён! Партия в темпе.');
           if ((ss.readiness[role] || 0) < 3) { ss.readiness[role] = 3; save(); $('readiness').value = 3; }
-          trainer = null;
-          $('btnTrainer').classList.remove('on');
-          $('stepBig').hidden = true;
+          stopTrainer();
         }
       }
       updTrainer();
@@ -1692,7 +1773,7 @@ export function renderPlayer(view, song, onMeta = null) {
     playerEl.classList.toggle('score-full', on);
     document.body.classList.toggle('score-full-on', on);
     // alphaTab сам перестроит ноты под новый размер; на всякий случай — событие resize
-    requestAnimationFrame(() => playerEl.style.setProperty('--sf-top', $('scoreFullBar').offsetHeight + 'px'));
+    requestAnimationFrame(() => { playerEl.style.setProperty('--sf-top', $('scoreFullBar').offsetHeight + 'px'); if (loop) playerEl.style.setProperty('--lb-h', $('loopBar').offsetHeight + 'px'); });
     setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
     if (on) syncScoreBar();
   }
