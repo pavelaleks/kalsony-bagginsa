@@ -24,6 +24,39 @@
     "encrypted": true
   },
   {
+    "id": "doroga-v-nebo-songsterr",
+    "title": "Дорога в небо",
+    "artist": "Машина времени",
+    "tempo": 120,
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/tab-s60045",
+    "file": "songs/band/doroga-v-nebo-songsterr.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "glazishcha-songsterr",
+    "title": "Глазища",
+    "artist": "ДДТ",
+    "tempo": 128,
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/tab-s4247395",
+    "file": "songs/band/glazishcha-songsterr.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "moy-rok-n-roll-songsterr",
+    "title": "Мой рок-н-ролл",
+    "artist": "Би-2",
+    "tempo": 120,
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/tab-s2370986",
+    "file": "songs/band/moy-rok-n-roll-songsterr.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
     "id": "riff-smoke-on-the-water",
     "title": "Smoke on the Water",
     "artist": "Deep Purple",

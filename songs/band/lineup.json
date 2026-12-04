@@ -176,6 +176,89 @@
         "to": 163,
         "note": "соло"
       }
+    ],
+    "doroga-v-nebo-songsterr": [
+      {
+        "member": "nikita",
+        "track": 0,
+        "from": 3,
+        "to": 135,
+        "note": "гитара (одна партия на двоих)"
+      },
+      {
+        "member": "vitalya",
+        "track": 0,
+        "from": 3,
+        "to": 135,
+        "note": "гитара (одна партия на двоих)"
+      },
+      {
+        "member": "pavel",
+        "track": 2,
+        "from": 2,
+        "to": 136,
+        "note": "бас"
+      }
+    ],
+    "glazishcha-songsterr": [
+      {
+        "member": "nikita",
+        "track": 1,
+        "from": 1,
+        "to": 164,
+        "note": "гитара (одна партия на двоих)"
+      },
+      {
+        "member": "vitalya",
+        "track": 1,
+        "from": 1,
+        "to": 164,
+        "note": "гитара (одна партия на двоих)"
+      },
+      {
+        "member": "pavel",
+        "track": 2,
+        "from": 1,
+        "to": 164,
+        "note": "бас"
+      },
+      {
+        "member": "sergey",
+        "track": 3,
+        "from": 1,
+        "to": 164,
+        "note": "барабаны"
+      }
+    ],
+    "moy-rok-n-roll-songsterr": [
+      {
+        "member": "nikita",
+        "track": 0,
+        "from": 1,
+        "to": 198,
+        "note": "гитара (одна партия на двоих)"
+      },
+      {
+        "member": "vitalya",
+        "track": 0,
+        "from": 1,
+        "to": 198,
+        "note": "гитара (одна партия на двоих)"
+      },
+      {
+        "member": "pavel",
+        "track": 1,
+        "from": 9,
+        "to": 197,
+        "note": "бас"
+      },
+      {
+        "member": "sergey",
+        "track": 4,
+        "from": 57,
+        "to": 198,
+        "note": "барабаны"
+      }
     ]
   }
 }
