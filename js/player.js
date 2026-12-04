@@ -444,6 +444,23 @@ export function renderPlayer(view, song, onMeta = null) {
     out.sort((a, b) => a.tick - b.tick);
     return out;
   }
+  // Барабаны бывают разбиты на несколько дорожек (бочка, малый, хэт, тарелки — как в «Дороге в небо»).
+  // Барабанщику показываем их вместе: одна установка и одни кружки на всю ударную установку.
+  const kitTracks = () => score.tracks.map((t, i) => (t.staves[0]?.isPercussion ? i : -1)).filter((i) => i >= 0);
+  function viewTimeline(ti) {
+    if (!score?.tracks[ti]?.staves[0]?.isPercussion || kitTracks().length < 2) return trackTimeline(ti);
+    const byTick = new Map();
+    for (const j of kitTracks()) for (const x of trackTimeline(j)) {
+      const notes = x.notes.filter((n) => n.pad); // бубен и прочее, чего нет на установке, не показываем
+      if (!notes.length) continue;
+      const e = byTick.get(x.tick);
+      if (e) { e.notes.push(...notes); e.dur = Math.max(e.dur, x.dur); }
+      else byTick.set(x.tick, { ...x, notes: [...notes] });
+    }
+    return [...byTick.values()].sort((a, b) => a.tick - b.tick);
+  }
+  // дорожки партии: у барабанщика — вся установка (для «Без меня» / «Только я»)
+  const partTracks = (p) => (score?.tracks[p.track]?.staves[0]?.isPercussion ? kitTracks() : [p.track]);
   function buildTimeline() {
     const cache = api.tickCache;
     if (!cache || !score) return;
@@ -461,7 +478,7 @@ export function renderPlayer(view, song, onMeta = null) {
     buildChords(cache);
     buildLyrics(cache);
     // склеиваем повторы подряд для ленты аккордов
-    timeline = trackTimeline(viewTrack);
+    timeline = viewTimeline(viewTrack);
     renderSections();
     renderChordStrip();
     renderBest();
@@ -1175,7 +1192,7 @@ export function renderPlayer(view, song, onMeta = null) {
       pendingRestore = { tick: curTick(), play: pos.playing, until: performance.now() + 4000 };
     }
     renderTrack(i);
-    timeline = trackTimeline(i);
+    timeline = viewTimeline(i);
     lnFrets = 0;
 
     currentBeatIdx = -2;
@@ -1236,7 +1253,7 @@ export function renderPlayer(view, song, onMeta = null) {
     updMuteButtons();
     if (myParts().length) {
       // по составу группы: глушим/солируем только мои дорожки и только в моих тактах
-      const mine = [...new Set(myParts().map((p) => p.track))].map((i) => tr[i]).filter(Boolean);
+      const mine = [...new Set(myParts().flatMap(partTracks))].map((i) => tr[i]).filter(Boolean);
       if (mixMode === 'solo') api.changeTrackSolo(mine, true);
       if (mixMode === 'minus') applyTimedMix(curBarAhead());
       return;
@@ -1246,7 +1263,7 @@ export function renderPlayer(view, song, onMeta = null) {
   }
   const timedMuted = new Set();
   // какие дорожки звучат в режиме «Только я»
-  const soloSet = () => (myParts().length ? new Set(myParts().map((p) => p.track)) : new Set([viewTrack]));
+  const soloSet = () => (myParts().length ? new Set(myParts().flatMap(partTracks)) : new Set([viewTrack]));
   function updMuteButtons() {
     view.querySelectorAll('.mixer-row').forEach((row) => {
       const i = +row.dataset.i;
@@ -1268,7 +1285,7 @@ export function renderPlayer(view, song, onMeta = null) {
   }
   function applyTimedMix(bar) {
     if (!score || mixMode !== 'minus' || !myParts().length) return;
-    const want = new Set(myParts().filter((p) => bar >= p.from && bar <= p.to).map((p) => p.track));
+    const want = new Set(myParts().filter((p) => bar >= p.from && bar <= p.to).flatMap(partTracks));
     let changed = false;
     for (const t of [...timedMuted]) if (!want.has(t)) { if (!muted.has(t)) api.changeTrackMute([score.tracks[t]], false); timedMuted.delete(t); changed = true; }
     for (const t of want) if (!timedMuted.has(t)) { api.changeTrackMute([score.tracks[t]], true); timedMuted.add(t); changed = true; }
