@@ -87,15 +87,8 @@
         "member": "pavel",
         "track": 3,
         "from": 85,
-        "to": 88,
-        "note": "брейкдаун"
-      },
-      {
-        "member": "pavel",
-        "track": 3,
-        "from": 89,
         "to": 101,
-        "note": "соло"
+        "note": "соло (с брейкдауна)"
       },
       {
         "member": "pavel",

@@ -901,7 +901,8 @@ body.score-full-on { overflow: hidden; }
   .player .mix-cycle.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   .player[data-view="learn"], .player.fit[data-view="learn"] { grid-template-columns: minmax(0, 1fr) !important;
     grid-template-areas: "head" "roles" "top" "who" "lyr" "score" "viz" "side" !important; gap: 6px; }
-  .player[data-view="learn"] #mixMode, .player[data-view="learn"] .tabs-fab { display: none !important; }
+  .player[data-view="learn"] #mixMode, .player[data-view="learn"]:not(.score-full) .tabs-fab { display: none !important; }
+  .player.score-full .sf-hint { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .player[data-view="learn"] .player-head h1 { font-size: 16px; }
   /* сцена «растворяется»: её части встают в общую сетку экрана */
   .player[data-view="learn"] .stage { display: contents; }

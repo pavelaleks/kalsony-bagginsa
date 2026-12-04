@@ -128,7 +128,7 @@ export function renderPlayer(view, song, onMeta = null) {
     <div class="score-full-bar" id="scoreFullBar">
       <button class="btn small" id="scoreClose" aria-label="Закрыть табы на весь экран">✕</button>
       <b id="sfChord">—</b><span class="muted" id="sfBar"></span>
-      <span class="spacer"></span><span class="muted small">тап по нотам — перейти туда</span>
+      <span class="spacer"></span><span class="muted sf-hint">тап по такту — играть оттуда</span>
     </div>
     <div class="score-wrap" id="scoreWrap">
       <div class="score-loading" id="scoreLoading">Загружаю ноты…</div>
@@ -1703,9 +1703,8 @@ export function renderPlayer(view, song, onMeta = null) {
   }
   // первый тап по табам (не на весь экран) — разворачиваем, а не перематываем
   // (на компьютере тап по нотам по-прежнему сразу перематывает — там места хватает)
-  // в «Учить» табы и так на экране: тап по нотам сразу переходит туда
-  wrap.addEventListener('pointerdown', (e) => { if (!scoreFull && isMobile() && viewMode !== 'learn') { e.stopPropagation(); e.preventDefault(); } }, true);
-  wrap.addEventListener('click', (e) => { if (!scoreFull && isMobile() && viewMode !== 'learn') { e.stopPropagation(); e.preventDefault(); setScoreFull(true); } }, true);
+  wrap.addEventListener('pointerdown', (e) => { if (!scoreFull && isMobile()) { e.stopPropagation(); e.preventDefault(); } }, true);
+  wrap.addEventListener('click', (e) => { if (!scoreFull && isMobile()) { e.stopPropagation(); e.preventDefault(); setScoreFull(true); } }, true);
   $('scoreClose').addEventListener('click', () => setScoreFull(false));
   // поворот телефона боком в режиме «Табы» — сразу на весь экран
   const landscapeMq = matchMedia('(orientation: landscape) and (max-height: 500px)');
