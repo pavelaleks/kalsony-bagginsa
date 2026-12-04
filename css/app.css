@@ -936,6 +936,11 @@ body.score-full-on { overflow: hidden; }
   .ln.panned .ln-open { display: block; }
   .ln-open svg { display: block; width: 40px; }
   /* барабанщику — установка пониже, чтобы ноты оставались крупными */
-  .player.fit.is-drum[data-view="learn"] .viz .dk-body svg.kit-svg { max-height: 23vh; }
+  /* барабанщику ноты не нужны: установка + бегущие кружки по дорожкам (бочка, малый, хай-хэт…) */
+  .player.is-drum[data-view="learn"] .score-wrap { display: none !important; }
+  .player.is-drum[data-view="learn"], .player.fit.is-drum[data-view="learn"] {
+    grid-template-areas: "head" "roles" "top" "who" "lyr" "viz" "rib" "score" "side" !important; }
+  .player.is-drum[data-view="learn"] .ribbon { display: block !important; grid-area: rib; }
+  .player.fit.is-drum[data-view="learn"] .viz .dk-body svg.kit-svg { max-height: 24vh; }
   .player.fit.is-drum[data-view="learn"] .viz .dk-top .tabs button { min-height: 34px; padding: 4px 12px; }
 }

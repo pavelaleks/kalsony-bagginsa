@@ -899,7 +899,7 @@ export function renderPlayer(view, song, onMeta = null) {
     const isDrum = staff.isPercussion;
     const isTab = !isDrum && staff.tuning?.length && role !== 'keys' && role !== 'vocals';
     const lanes = isDrum ? DRUM_PADS.map((p) => p.name) : isTab ? staff.tuning.map((m) => noteName(m)) : null;
-    const h = isDrum ? 190 : isTab ? 28 + staff.tuning.length * 22 : 150;
+    const h = isDrum ? (viewMode === 'learn' ? 170 : 190) : isTab ? 28 + staff.tuning.length * 22 : 150;
     if (ribbon.width !== Math.round(w * dpr) || ribbon.height !== Math.round(h * dpr)) {
       ribbon.width = Math.round(w * dpr); ribbon.height = Math.round(h * dpr); ribbon.style.height = h + 'px';
     }
