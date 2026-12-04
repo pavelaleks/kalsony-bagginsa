@@ -52,7 +52,7 @@ async function renderSongs(alive = () => true) {
   if (!alive()) return;
   if (!bandLocked && allList.some((x) => x.encrypted)) precacheBand();
   const visible = bandLocked ? allList.filter((x) => !x.encrypted) : allList;
-  const songs = visible.filter((x) => x.category !== 'riff' && !x.personal);
+  const songs = visible.filter((x) => x.category !== 'riff' && x.category !== 'solo' && !x.personal);
   // личные песни — по пространствам: сначала «Только я», потом люди
   const groups = new Map();
   visible.filter((x) => x.personal).sort((a, b) => (b.space === mySpace()) - (a.space === mySpace())).forEach((x) => {

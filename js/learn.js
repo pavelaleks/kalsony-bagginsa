@@ -1,11 +1,12 @@
 // Учёба: гриф и лады, тренажёр нот, аккорды, «минута смены аккордов», бас.
 import { getState, save, addMinutes, toast, esc } from './store.js';
-import { voicingsTab, circleTab, pentaTab, jamTab, riffsTab } from './learn-pro.js';
+import { voicingsTab, circleTab, pentaTab, jamTab, riffsTab, solosTab } from './learn-pro.js';
 import { TUNINGS, SCALES, CHORDS, NOTE_NAMES, NOTE_RU, noteName, fretboardSVG, chordDiagramSVG, chordMidis, strum, pluck, nameToPc, findChord } from './music.js';
 
 // Разделы «Учёбы»: главный экран — плитки по группам, раздел открывается целиком (без боковой прокрутки вкладок)
 const GROUPS = [
   ['Играть', [
+    ['solos', '🌹', 'Соло', 'Красивые гитарные соло: Scorpions, Steelheart, Gary Moore…'],
     ['riffs', '🎸', 'Риффы', 'Знаменитые риффы с настоящими табами'],
     ['jam', '🎷', 'Джем', 'Блюз, джаз, рок под аккомпанемент'],
     ['penta', '🎯', 'Пентатоника', '5 позиций и упражнения'],
@@ -44,7 +45,7 @@ export function renderLearn(view, tab) {
     </div>
     <div id="learnBody" class="learn-grid"></div>`;
   const body = view.querySelector('#learnBody');
-  const fn = { fretboard, quiz, chords, changes, bass, voicings: voicingsTab, circle: circleTab, penta: pentaTab, jam: jamTab, riffs: riffsTab }[tab];
+  const fn = { fretboard, quiz, chords, changes, bass, voicings: voicingsTab, circle: circleTab, penta: pentaTab, jam: jamTab, riffs: riffsTab, solos: solosTab }[tab];
   return fn(body) || null;
 }
 

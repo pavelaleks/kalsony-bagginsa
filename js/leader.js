@@ -302,7 +302,7 @@ async function renderSongsList(view) {
   const lineup = await loadLineup();
   el.innerHTML = songs.length ? songs.map((x) => `
     <div class="ld-song" data-id="${esc(x.id)}">
-      <div class="ld-info"><b>${esc(x.title)}</b><small class="muted">${esc(x.artist || '')}${x.space ? ' · 🔒 только я' : ''}${x.category === 'riff' ? ' · рифф' : ''}${x.space ? '' : lineup.songs?.[x.id] ? ' · партии распределены' : x.category === 'riff' ? '' : ' · <span style="color:var(--accent)">партии не распределены</span>'}</small></div>
+      <div class="ld-info"><b>${esc(x.title)}</b><small class="muted">${esc(x.artist || '')}${x.space ? ' · 🔒 только я' : ''}${x.category === 'riff' ? ' · рифф' : x.category === 'solo' ? ' · соло' : ''}${x.space ? '' : lineup.songs?.[x.id] ? ' · партии распределены' : x.category === 'riff' || x.category === 'solo' ? '' : ' · <span style="color:var(--accent)">партии не распределены</span>'}</small></div>
       ${x.space ? `<a class="btn small" href="#/song/${encodeURIComponent(x.id)}">▶</a>` : `<a class="btn small" href="#/song/${encodeURIComponent(x.id)}/lineup">👥 Партии</a>`}
       <button class="btn small ghost" data-del="${esc(x.id)}" ${x.space ? `data-space="${x.space}" data-sid="${esc(x.sid)}"` : ''}>🗑</button>
     </div>`).join('') : '<p class="muted">Пока нет песен</p>';

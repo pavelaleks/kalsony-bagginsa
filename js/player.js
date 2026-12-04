@@ -97,7 +97,7 @@ export function renderPlayer(view, song, onMeta = null) {
     <div class="player-roles">
       <span class="muted small">Партия:</span>
       <div class="chips scroll" id="memberChips" hidden>${(song.members || []).map((m) => `<button class="chip role role-${m.role}" data-member="${m.id}"><span class="dot role-dot"></span>${esc(m.name)}</button>`).join('')}</div>
-      <div class="chips scroll" id="roleChips">${ROLES.map((r) => `<button class="chip role role-${r.id}" data-role="${r.id}"><span class="dot role-dot"></span>${r.short}</button>`).join('')}</div>
+      <div class="chips scroll" id="roleChips">${ROLES.map((r) => `<button class="chip role role-${r.id}" data-role="${r.id}"><span class="dot role-dot"></span><span class="lbl-l">${r.short}</span><span class="lbl-s">${{ drums: 'Удар.', keys: 'Клав.' }[r.id] || r.short}</span></button>`).join('')}</div>
       <div class="chips" id="mixMode">
         <button class="chip" data-mix="all">Все</button>
         <button class="chip" data-mix="minus" title="Минусовка: всё, кроме моей партии">Без меня</button>
@@ -1038,22 +1038,30 @@ export function renderPlayer(view, song, onMeta = null) {
       }
     });
   }
+  // тап по строке «▶ Павел — соло…» — на начало своей партии (текущей или ближайшей)
+  $('whoNow').addEventListener('click', (e) => {
+    if (!me || !bars.length) return;
+    e.stopPropagation();
+    const nb = bars[barIdxAt(curTick())].scoreBar;
+    const p = myParts().filter((x) => x.to >= nb).sort((a, b) => a.from - b.from)[0] || myParts().sort((a, b) => a.from - b.from)[0];
+    const b = p && bars.find((x) => x.scoreBar === p.from);
+    if (!b) return;
+    if (loop) setLoop(loop.scope === 'riff' ? 'part' : loop.scope, b.start);
+    api.tickPosition = b.start; pos.tick = b.start;
+    draw(true);
+    scrollTabsSoon();
+    toast(`Такт ${p.from}: ${p.note || 'ваша партия'}`);
+  });
   $('sections').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    const i = +b.dataset.i;
-    const s = sections[i];
-    const tick = curTick();
-    if (tick >= s.start && tick < s.end && loopSection !== i) {
-      // уже здесь → зациклить
-      setLoop('part', s.start);
-    } else if (loopSection === i) {
-      clearLoop();
-      toast('Повтор выключен');
-    } else {
-      if (loop) clearLoop();
-      api.tickPosition = s.start;
-    }
+    const s = sections[+b.dataset.i];
+    // тап по части — всегда на её начало; если включён повтор, он переезжает на эту часть
+    if (loop) setLoop(loop.scope === 'riff' ? 'part' : loop.scope, s.start);
+    api.tickPosition = s.start;
+    pos.tick = s.start;
+    draw(true);
+    scrollTabsSoon();
     renderSections();
   });
   function renderChordStrip() {
@@ -1130,7 +1138,7 @@ export function renderPlayer(view, song, onMeta = null) {
       setTimeout(() => {
         if (loopBars(riff.from, riff.to)) {
           setSpeed(60);
-          toast(`Рифф: такты ${riff.from}–${riff.to} по кругу на 60%. Нажмите «Учить медленно» или «Разгон».`);
+          toast(`${song.category === 'solo' ? 'Соло' : 'Рифф'}: такты ${riff.from}–${riff.to} по кругу на 60%. «Разгон» — поднять темп до 100%`);
           draw(true);
         }
       }, 300);
@@ -1180,7 +1188,7 @@ export function renderPlayer(view, song, onMeta = null) {
     view.querySelectorAll('#roleChips .chip').forEach((c) => {
       const has = roles.includes(c.dataset.role);
       c.classList.toggle('on', c.dataset.role === roles[viewTrack]);
-      c.style.opacity = has ? 1 : 0.35;
+      c.hidden = !has; // партий, которых нет в файле, не показываем — остальные помещаются в одну строку
     });
     view.querySelectorAll('#memberChips .chip').forEach((c) => c.classList.toggle('on', c.dataset.member === me));
     view.querySelectorAll('#mixMode .chip').forEach((c) => c.classList.toggle('on', c.dataset.mix === mixMode));

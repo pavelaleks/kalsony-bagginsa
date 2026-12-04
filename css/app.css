@@ -968,3 +968,19 @@ body.score-full-on { overflow: hidden; }
 .player.score-full .loop-bar .lb-scope { display: none; }
 .player.score-full.has-loop .score-wrap { top: calc(var(--sf-top, 52px) + var(--lb-h, 0px)) !important; }
 .player.score-full #sfBar { white-space: nowrap; }
+.who-now { cursor: pointer; }
+/* телефон: все участники в одну строку, без прокрутки */
+@media (max-width: 820px), (max-height: 500px) and (orientation: landscape) {
+  #memberChips, #roleChips { gap: 6px; overflow: hidden; }
+  #memberChips .chip, #roleChips .chip { flex: 1 1 auto; min-width: 0; padding: 8px 4px; gap: 5px; justify-content: center; font-size: 15px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #memberChips .chip .role-dot, #roleChips .chip .role-dot { flex: none; width: 8px; height: 8px; }
+  .player.fit #memberChips, .player.fit #roleChips { flex: 1 1 auto; }
+}
+.lbl-s { display: none; }
+@media (max-width: 820px), (max-height: 500px) and (orientation: landscape) {
+  #roleChips .lbl-l { display: none; }
+  #roleChips .lbl-s { display: inline; }
+  #roleChips .chip .role-dot { display: none; }
+  #roleChips .chip { padding: 8px 2px; font-size: 14px; }
+}

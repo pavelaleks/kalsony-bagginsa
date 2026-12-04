@@ -384,6 +384,33 @@ export function jamTab(body) {
   return () => stop();
 }
 
+// ---------- Соло ----------
+// Как риффы, но про соло: открываем песню сразу на соло — нужная гитара, повтор по тактам соло, 60%.
+export function solosTab(body) {
+  body.innerHTML = `<div class="card"><p class="muted">Загружаю соло…</p></div>`;
+  (async () => {
+    const all = await loadCatalog();
+    const solos = all.filter((s) => s.category === 'solo');
+    const locked = solos.some((r) => r.encrypted) && !(await isUnlocked());
+    if (!body.isConnected) return;
+    if (!solos.length || locked) {
+      body.innerHTML = `<div class="card grid"><h2>🔒 Соло закрыты ключом группы</h2><p class="muted">Откройте ссылку-приглашение из чата группы (раздел «Песни»), и здесь появятся соло с настоящими табами.</p><a class="btn primary" href="#/songs">К песням</a></div>`;
+      return;
+    }
+    body.innerHTML = `
+      <div class="card grid">
+        <p class="muted small">Настоящие табы из Songsterr. «Учить соло» открывает песню сразу на соло: нужная гитара, повтор по тактам соло и 60% скорости.
+        Длинное соло удобно разбить: в панели повтора — «4 такта» или «2 такта» и ◀ ▶. «Разгон» сам поднимет темп до 100%.</p>
+      </div>
+      <div class="song-list">${solos.map((r) => `
+        <div class="card song-card">
+          <div><div class="title">${esc(r.title)}</div><div class="muted">${esc(r.artist)}</div></div>
+          <div class="muted small">${esc(r.riff?.note || '')} · такты ${r.riff?.from}–${r.riff?.to}</div>
+          <div class="row"><a class="btn primary" href="#/song/${encodeURIComponent(r.id)}/riff">🌹 Учить соло</a><a class="btn small" href="#/song/${encodeURIComponent(r.id)}">Вся песня</a></div>
+        </div>`).join('')}</div>`;
+  })();
+}
+
 // ---------- Риффы ----------
 export function riffsTab(body) {
   body.innerHTML = `<div class="card"><p class="muted">Загружаю риффы…</p></div>`;

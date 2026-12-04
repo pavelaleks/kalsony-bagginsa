@@ -226,5 +226,175 @@
     "file": "songs/band/riff-gruppa-krovi.enc",
     "format": "binary",
     "encrypted": true
+  },
+  {
+    "id": "solo-still-loving-you",
+    "title": "Still Loving You",
+    "artist": "Scorpions",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/tab-s86",
+    "category": "solo",
+    "riff": {
+      "track": 2,
+      "from": 124,
+      "to": 164,
+      "note": "Главное соло, Маттиас Ябс: медленные бенды и вибрато"
+    },
+    "file": "songs/band/solo-still-loving-you.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "solo-wind-of-change",
+    "title": "Wind Of Change",
+    "artist": "Scorpions",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/tab-s381",
+    "category": "solo",
+    "riff": {
+      "track": 3,
+      "from": 71,
+      "to": 80,
+      "note": "Соло Рудольфа Шенкера после бриджа"
+    },
+    "file": "songs/band/solo-wind-of-change.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "solo-shes-gone",
+    "title": "She's Gone",
+    "artist": "Steelheart",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/tab-s18674",
+    "category": "solo",
+    "riff": {
+      "track": 1,
+      "from": 75,
+      "to": 82,
+      "note": "Второе соло, Крис Рисола (первое — такты 11–19)"
+    },
+    "file": "songs/band/solo-shes-gone.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "solo-cryin",
+    "title": "Cryin'",
+    "artist": "Aerosmith",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/tab-s944",
+    "category": "solo",
+    "riff": {
+      "track": 4,
+      "from": 50,
+      "to": 53,
+      "note": "Соло Джо Перри: короткое, певучее"
+    },
+    "file": "songs/band/solo-cryin.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "solo-november-rain",
+    "title": "November Rain",
+    "artist": "Guns N' Roses",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/tab-s8452",
+    "category": "solo",
+    "riff": {
+      "track": 2,
+      "from": 77,
+      "to": 92,
+      "note": "Первое соло Слэша (дальше — ещё два)"
+    },
+    "file": "songs/band/solo-november-rain.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "solo-still-got-the-blues",
+    "title": "Still Got The Blues",
+    "artist": "Gary Moore",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/tab-s36265",
+    "category": "solo",
+    "riff": {
+      "track": 1,
+      "from": 35,
+      "to": 42,
+      "note": "Первое соло, блюз с длинными бендами"
+    },
+    "file": "songs/band/solo-still-got-the-blues.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "solo-nothing-else-matters",
+    "title": "Nothing Else Matters",
+    "artist": "Metallica",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/tab-s439171",
+    "category": "solo",
+    "riff": {
+      "track": 4,
+      "from": 116,
+      "to": 122,
+      "note": "Соло Хэтфилда в конце песни"
+    },
+    "file": "songs/band/solo-nothing-else-matters.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "solo-hotel-california",
+    "title": "Hotel California",
+    "artist": "Eagles",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/tab-s447",
+    "category": "solo",
+    "riff": {
+      "track": 6,
+      "from": 81,
+      "to": 88,
+      "note": "Часть I — Дон Фелдер (дальше Уолш и дуэт)"
+    },
+    "file": "songs/band/solo-hotel-california.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "solo-comfortably-numb",
+    "title": "Comfortably Numb",
+    "artist": "Pink Floyd",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/tab-s271",
+    "category": "solo",
+    "riff": {
+      "track": 3,
+      "from": 34,
+      "to": 41,
+      "note": "Первое соло Гилмора"
+    },
+    "file": "songs/band/solo-comfortably-numb.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
+    "id": "solo-ya-svoboden",
+    "title": "Я свободен!",
+    "artist": "Кипелов",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/tab-s383122",
+    "category": "solo",
+    "riff": {
+      "track": 1,
+      "from": 87,
+      "to": 94,
+      "note": "Соло Сергея Маврина, часть 1"
+    },
+    "file": "songs/band/solo-ya-svoboden.enc",
+    "format": "binary",
+    "encrypted": true
   }
 ]
