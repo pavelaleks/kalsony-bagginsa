@@ -236,7 +236,8 @@ export function renderLeader(view, arg, sub) {
     </div>
     <div class="card grid">
       <h2>📲 Значок на экране «Домой»</h2>
-      <p class="muted small">На iPhone значок «Домой» — отдельное приложение со своей памятью: ключи из Safari туда не переходят. Нажмите кнопку, откройте приложение со значка и на экране с замком нажмите «📋 Вставить ссылку и открыть» — перенесутся табы группы, режим руководителя и личные песни.</p>
+      <p class="muted small">На iPhone значок «Домой» — отдельное приложение со своей памятью: ключи из Safari туда не переходят. Проще всего: в Safari на странице «Песни» нажмите «📲 Подготовить значок», затем «Поделиться» → «На экран Домой» — значок сразу откроется с табами, режимом руководителя и личными песнями.</p>
+      <p class="muted small">Если значок уже стоит и просит ссылку: нажмите кнопку ниже, откройте приложение со значка и на экране с замком нажмите «📋 Вставить ссылку и открыть».</p>
       <button class="btn primary" id="ldTransfer" style="min-height:48px">📋 Скопировать ссылку для переноса</button>
       <p class="muted small">В этой ссылке ваш ключ GitHub — вставляйте только в своё приложение, никому не пересылайте.</p>
     </div>
@@ -425,17 +426,23 @@ export async function uploadTargets() {
 
 // Перенос на значок «Домой» (у iPhone там отдельная память): все ключи одной ссылкой
 const b64u = (str) => toB64(new TextEncoder().encode(str)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-export function transferLink() {
+// fill: ссылка «зашита» в значок и срабатывает при каждом его запуске — тогда только дополняем
+// недостающее и ничего не перезаписываем (иначе старый ключ GitHub из значка затёр бы новый)
+export function transferLink({ fill = false } = {}) {
   const data = { b: bandPass(), t: token(), k: getKeys(), me: mySpace() };
+  Object.keys(data).forEach((k) => { if (!data[k] || (typeof data[k] === 'object' && !Object.keys(data[k]).length)) delete data[k]; });
+  if (fill) data.f = 1;
   return `${location.origin}${location.pathname}#/join/t.${b64u(JSON.stringify(data))}`;
 }
 export function applyTransfer(code) {
   const raw = code.replace(/-/g, '+').replace(/_/g, '/');
   const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(raw), (c) => c.charCodeAt(0))));
-  if (data.t) localStorage.setItem(TOKEN_KEY, data.t);
-  Object.entries(data.k || {}).forEach(([s, k]) => addKey(s, k));
-  if (data.me) setMySpace(data.me);
-  return data;
+  let added = 0;
+  if (data.t && !(data.f && token())) { localStorage.setItem(TOKEN_KEY, data.t); added++; }
+  const have = getKeys();
+  Object.entries(data.k || {}).forEach(([s, k]) => { if (!(data.f && have[s])) { addKey(s, k); added++; } });
+  if (data.me && !(data.f && mySpace())) setMySpace(data.me);
+  return { ...data, added };
 }
 
 async function copyText(t) {

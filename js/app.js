@@ -3,7 +3,7 @@ import { renderPlayer } from './player.js';
 import { renderLearn } from './learn.js';
 import { renderDrums } from './drums.js';
 import { renderTuner } from './tuner.js';
-import { isLeader, renderLeader, uploadSong, uploadTargets, applyTransfer } from './leader.js';
+import { isLeader, renderLeader, uploadSong, uploadTargets, applyTransfer, transferLink } from './leader.js';
 import { parseInvite, joinSpace, hasSpaces, mySpace } from './spaces.js';
 import { unlock, isUnlocked, rememberInvite, pendingInvite, lastError } from './bandlock.js';
 
@@ -26,7 +26,8 @@ async function acceptInvite(text) {
   if (tm) {
     let d;
     try { d = applyTransfer(tm[1]); } catch { return { ok: false, msg: 'Ссылка для переноса повреждена — скопируйте её снова' }; }
-    if (d.b) { rememberInvite(d.b); await unlock(d.b).catch(() => false); }
+    if (d.b && !(d.f && (await isUnlocked()))) { rememberInvite(d.b); await unlock(d.b).catch(() => false); d.added++; }
+    if (d.f) return { ok: true, quiet: !d.added, msg: 'Значок готов: песни открыты ✓' };
     return { ok: true, msg: 'Перенесено: табы группы' + (d.t ? ', режим руководителя' : '') + (Object.keys(d.k || {}).length ? ', личные песни' : '') + ' ✓' };
   }
   const inv = parseInvite(t);
@@ -64,6 +65,8 @@ async function renderSongs(alive = () => true) {
     <div class="song-list">
       ${songs.map((s) => songCard(s)).join('') || '<div class="empty">Пока пусто — добавьте первую песню</div>'}
     </div>` : '';
+  // iPhone/iPad в Safari (не со значка): у значка своя память, поэтому ключи «зашиваем» в его адрес
+  const homeTip = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches && !localStorage.getItem('kb-home-tip-off');
   let last = null;
   try { last = JSON.parse(localStorage.getItem('kb-last') || 'null'); } catch {}
   if (last && !visible.some((x) => x.id === last.id)) last = null;
@@ -81,6 +84,12 @@ async function renderSongs(alive = () => true) {
       <button class="btn primary paste-btn" id="pasteInvite">📋 Вставить ссылку и открыть</button>
       <form class="row" id="unlockForm"><input type="text" id="bandPass" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="…или вставьте ссылку сюда" autocomplete="off" value="${esc(pendingInvite())}" style="flex:1;min-width:200px"/><button class="btn">Открыть</button></form>
       <p class="small" id="unlockMsg" style="color:var(--bad)"></p>
+    </div>` : ''}
+    ${homeTip && (!locked || groups.size) ? `<div class="card grid home-tip" id="homeTip">
+      <div class="row"><h2>📲 Поставить на экран «Домой»</h2><span class="spacer"></span><button class="btn small ghost" id="homeTipX" title="Скрыть">✕</button></div>
+      <p class="muted small">Значок откроется сразу с вашими песнями — ссылку вставлять не придётся.</p>
+      <button class="btn primary" id="homePrep" style="min-height:48px">📲 Подготовить значок</button>
+      <p class="small" id="homeMsg" hidden>Теперь внизу Safari нажмите <b>«Поделиться» ⬆</b> → <b>«На экран Домой»</b> → <b>«Добавить»</b>. Через минуту адрес страницы вернётся к обычному.<br><span class="muted">В адресе сейчас ваши ключи — не отправляйте эту страницу никому через «Поделиться».</span></p>
     </div>` : ''}
     ${last ? `<a class="card continue-card" href="#/song/${encodeURIComponent(last.id)}/resume">
       <span class="continue-play">▶</span>
@@ -108,6 +117,13 @@ async function renderSongs(alive = () => true) {
       <form class="row" id="moreForm"><input type="text" id="morePass" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Вставьте ссылку" autocomplete="off" style="flex:1;min-width:200px"/><button class="btn">Открыть</button></form>
       <p class="small" id="moreMsg"></p></details>` : ''}
   `;
+  view.querySelector('#homeTipX')?.addEventListener('click', () => { localStorage.setItem('kb-home-tip-off', '1'); view.querySelector('#homeTip').remove(); });
+  view.querySelector('#homePrep')?.addEventListener('click', () => {
+    // iPhone берёт для значка адрес текущей страницы — на минуту кладём в него ключи (только дополняют, ничего не затирают)
+    history.replaceState(null, '', transferLink({ fill: true }));
+    view.querySelector('#homeMsg').hidden = false;
+    setTimeout(() => { if (/#\/join\/t\./.test(location.hash)) history.replaceState(null, '', location.pathname + '#/songs'); }, 60000);
+  });
   view.querySelector('#moreForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const m = view.querySelector('#moreMsg');
@@ -221,7 +237,7 @@ async function route() {
     const invite = decodeURIComponent(arg || '');
     view.innerHTML = '<div class="boot">Открываю песни…</div>';
     const r = await acceptInvite(invite);
-    toast(r.ok && !/^t\.|^s\./.test(invite) ? 'Добро пожаловать! ' + r.msg : r.msg);
+    if (!r.quiet) toast(r.ok && !/^t\.|^s\./.test(invite) ? 'Добро пожаловать! ' + r.msg : r.msg);
     return route();
   }
   document.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('active', a.dataset.route === (page === 'song' ? 'songs' : page === 'drums' ? 'learn' : page)));

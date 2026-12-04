@@ -999,3 +999,8 @@ body.score-full-on { overflow: hidden; }
 .harp-note.on { fill: #fff; font-weight: 700; }
 .harp-num { font-size: 14px; font-weight: 700; fill: #f1e9df; }
 .harp-num.on { fill: #14110f; }
+
+/* карточка «Поставить на экран Домой» */
+.home-tip { margin-bottom: 18px; }
+.home-tip > .row:first-child { flex-wrap: nowrap; align-items: center; }
+.home-tip h2 { font-size: 18px; margin: 0; }

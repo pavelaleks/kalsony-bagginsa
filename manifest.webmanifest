@@ -1,7 +1,6 @@
 {
   "name": "Кальсоны Бэггинса — репетиционная база",
   "short_name": "Кальсоны",
-  "start_url": "./#/songs",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
