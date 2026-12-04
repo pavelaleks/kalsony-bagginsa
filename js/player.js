@@ -5,7 +5,7 @@ import { voicings } from './theory.js';
 import { micMode, micErrorText } from './music.js';
 import { isLeader, openLineupEditor } from './leader.js';
 import { recs, ROLES, songState, getState, save, addMinutes, toast, esc, READINESS, roleName } from './store.js';
-import { fretboardSVG, fretboardVerticalSVG, chordDiagramSVG, pianoSVG, findChord, detectChord, noteName, DRUM_PADS, drumPadFor, drumKitSVG, KIT_NAMES } from './music.js';
+import { fretboardSVG, fretboardVerticalSVG, chordDiagramSVG, pianoSVG, findChord, detectChord, noteName, noteColor, bendLabel, DRUM_PADS, drumPadFor, drumKitSVG, KIT_NAMES } from './music.js';
 
 const TPQ = 960; // тиков на четверть
 const AUDIO_BUFFER_MS = 800;
@@ -467,12 +467,14 @@ export function renderPlayer(view, song, onMeta = null) {
       for (const voice of bar.voices) {
         for (const beat of voice.beats) {
           if (beat.isRest || !beat.notes.length) continue;
-          const notes = beat.notes.filter((n) => !n.isTieDestination).map((n) => {
+          // залигованная нота с бендом остаётся: на ней держат или опускают подтяжку
+          const notes = beat.notes.filter((n) => !n.isTieDestination || (n.hasBend && !staff.isPercussion)).map((n) => {
             const midi = n.realValue;
             const s = staff.isPercussion || !tuning.length ? null : tuning.length - n.string + 1;
             // хай-хэт: в Guitar Pro 7 артикуляция 4 — полуоткрытый, 5 — открытый (обе звучат как MIDI 46)
             const hh = staff.isPercussion && midi === 46 ? (n.percussionArticulation === 4 ? 'half' : 'open') : staff.isPercussion && [42, 44].includes(midi) ? 'closed' : null;
-            return { s, f: n.fret, midi, hh, pad: staff.isPercussion ? drumPadFor(midi) : null, dead: n.isDead };
+            const bend = n.hasBend && n.bendPoints?.length ? { type: n.bendType, pts: n.bendPoints.map((b) => ({ offset: b.offset, value: b.value })) } : null;
+            return { s, f: n.fret, midi, hh, pad: staff.isPercussion ? drumPadFor(midi) : null, dead: n.isDead, bend, tied: n.isTieDestination };
           });
           if (notes.length) out.push({ tick: mbl.start + beat.playbackStart, dur: beat.playbackDuration, notes, beat });
         }
@@ -882,28 +884,10 @@ export function renderPlayer(view, song, onMeta = null) {
       startFret = zoomWin.from;
       frets = zoomWin.to;
     }
-    const marks = [];
-    // форма текущего аккорда (призрачно) — только для 6-струнной гитары
-    if (tuning.length === 6 && chordEv && role !== 'lead') {
-      const shape = chordShape(chordEv);
-      shape?.frets.forEach((f, i) => {
-        if (f > 0) marks.push({ s: i + 1, f, color, ring: true, r: 12, opacity: 0.35 });
-      });
-    }
-    // след: 2 предыдущих удара
-    for (let k = 2; k >= 1; k--) {
-      const prev = timeline[(active >= 0 ? active : ti) - k + (active >= 0 ? 0 : 1)];
-      if (!prev || prev === cur) continue;
-      prev.notes.forEach((n) => n.s && marks.push({ s: n.s, f: n.f, color, r: 9, opacity: 0.18 + (2 - k) * 0.12 }));
-    }
-    // следующий удар — пунктирное кольцо
-    next?.notes.forEach((n) => n.s && marks.push({ s: n.s, f: n.f, color: '#f1e9df', ring: true, dash: true, r: 13, opacity: 0.7, label: '' }));
-    // текущий удар — яркие точки с названием ноты
-    cur?.notes.forEach((n) => n.s && marks.push({ s: n.s, f: n.f, color, r: 14, glow: true, label: n.dead ? '×' : noteName(n.midi) }));
-    const activeStrings = (cur?.notes || []).map((n) => n.s).filter(Boolean);
+    const { marks, sounding, hiFrets } = neckMarks({ cur, next, chordEv, role, color, tuning });
     el.innerHTML = vertical
-      ? `<div class="vneck">${fretboardVerticalSVG({ tuning, frets, startFret, big: neckZoom, marks, activeStrings, activeColor: color })}</div>`
-      : `<div class="fb-wrap">${fretboardSVG({ tuning, frets, startFret, marks, activeStrings, activeColor: color })}</div>`;
+      ? `<div class="vneck">${fretboardVerticalSVG({ tuning, frets, startFret, big: neckZoom, marks: marks.filter((m) => !m.bend).concat(marks.filter((m) => m.bend).map((m) => ({ ...m, bend: null }))), activeStrings: sounding.map((z) => z.s), activeColor: color })}</div>`
+      : `<div class="fb-wrap">${fretboardSVG({ tuning, frets, startFret, marks, sounding, hiFrets })}</div>`;
   }
 
   // Губная гармошка: 10 отверстий, сверху ноты выдоха, снизу — вдоха; горит то, во что дуть сейчас
@@ -929,6 +913,45 @@ export function renderPlayer(view, song, onMeta = null) {
     el.innerHTML = `<div class="harp"><div class="harp-now">${say}<span class="muted harp-key">гармошка До (C)${sh === 12 ? ', на октаву выше записи' : sh === -12 ? ', на октаву ниже записи' : ''}</span></div>${svg}</div>`;
   }
 
+  // Метки грифа: ноты текущего и следующего такта — бледные кружки цвета ноты (виден рисунок фразы),
+  // следующая нота — белое кольцо, текущая — крупная, с кругами; звучащая часть струны гаснет, пока нота звучит
+  function neckMarks({ cur, next, chordEv, role, color, tuning }) {
+    const marks = [];
+    if (tuning.length === 6 && chordEv && role !== 'lead') {
+      chordShape(chordEv)?.frets.forEach((f, i) => { if (f > 0) marks.push({ s: i + 1, f, color, ring: true, r: 12, opacity: 0.3 }); });
+    }
+    const curKey = new Set((cur?.notes || []).map((n) => `${n.s}:${n.f}`));
+    if (bars.length) {
+      const bi = barIdxAt(cur ? cur.tick : curTick());
+      const from = bars[bi].start, to = (bars[bi + 1] || bars[bi]).end;
+      const seen = new Set(curKey);
+      for (let i = Math.max(0, findIdx(timeline, from - 1)); i < timeline.length && timeline[i].tick < to; i++) {
+        if (timeline[i].tick < from) continue;
+        for (const n of timeline[i].notes) {
+          const k = `${n.s}:${n.f}`;
+          if (!n.s || n.dead || n.tied || seen.has(k)) continue;
+          seen.add(k);
+          marks.push({ s: n.s, f: n.f, color: noteColor(n.midi), ring: true, r: 11, opacity: 0.55, label: noteName(n.midi) });
+        }
+      }
+    }
+    next?.notes.forEach((n) => n.s && !n.tied && marks.push({ s: n.s, f: n.f, color: '#ffffff', ring: true, r: 14, opacity: 0.85, label: '' }));
+    const secs = pos.playing && cur ? (Math.max(cur.dur, TPQ / 4) / TPQ) * 60 / (pos.tempo || 120) : 0;
+    const sounding = [];
+    cur?.notes.forEach((n) => {
+      if (!n.s) return;
+      const c = n.dead ? '#9c8f84' : noteColor(n.midi);
+      if (n.bend) {
+        marks.push({ s: n.s, f: n.f, color: c, r: 14, label: noteName(n.midi), bend: { ...n.bend, secs }, bendText: bendLabel(n.bend) });
+        return;
+      }
+      if (!n.dead) sounding.push({ s: n.s, f: n.f, color: c, secs });
+      marks.push({ s: n.s, f: n.f, color: c, r: 15, pulse: pos.playing && !n.dead, label: n.dead ? '×' : noteName(n.midi) });
+    });
+    const hiFrets = (cur?.notes || []).map((n) => n.f).filter((f) => f > 0);
+    return { marks, sounding, hiFrets };
+  }
+
   // «Учить» на телефоне: гриф всегда одного размера (лады не сжимаются и не растягиваются),
   // а если партия уходит выше по грифу — он плавно сдвигается вбок, как камера за рукой
   const LN_K = 0.8; // масштаб чертежа fretboardSVG: лад ≈ 46 px
@@ -947,22 +970,16 @@ export function renderPlayer(view, song, onMeta = null) {
       board.style.width = Math.round(W * Math.max(LN_K, (scroller.clientWidth || 340) / W)) + 'px';
     }
     const k = board.offsetWidth / W;
-    const marks = [];
-    if (tuning.length === 6 && chordEv && role !== 'lead') {
-      chordShape(chordEv)?.frets.forEach((f, i) => { if (f > 0) marks.push({ s: i + 1, f, color, ring: true, r: 12, opacity: 0.3 }); });
-    }
-    next?.notes.forEach((n) => n.s && marks.push({ s: n.s, f: n.f, color: '#f1e9df', ring: true, dash: true, r: 13, opacity: 0.6 }));
-    cur?.notes.forEach((n) => n.s && marks.push({ s: n.s, f: n.f, color, r: 14, glow: true, label: n.dead ? '×' : String(n.f) }));
-    const activeStrings = (cur?.notes || []).map((n) => n.s).filter(Boolean);
-    board.innerHTML = fretboardSVG({ tuning, frets, marks, activeStrings, activeColor: color });
+    const { marks, sounding, hiFrets } = neckMarks({ cur, next, chordEv, role, color, tuning });
+    board.innerHTML = fretboardSVG({ tuning, frets, marks, sounding, hiFrets });
     // струны с названиями и открытые ноты — всегда видны слева, даже когда гриф сдвинут
     const n = tuning.length, H = 44 + 26 * (n - 1) + 18;
     const openS = new Set((cur?.notes || []).filter((x) => x.s && x.f === 0 && !x.dead).map((x) => x.s));
     el.querySelector('.ln-open').innerHTML = `<svg viewBox="0 0 40 ${H}" style="height:${Math.round(H * k)}px">${tuning.map((m, i) => {
       const y = 22 + i * 26;
       return openS.has(i + 1)
-        ? `<circle cx="22" cy="${y}" r="12" fill="#14110f" stroke="${color}" stroke-width="3"/><text x="22" y="${y + 4}" fill="${color}" font-size="11" font-weight="800" text-anchor="middle" font-family="sans-serif">0</text>`
-        : `<text x="12" y="${y + 4}" fill="#a89a8b" font-size="12" font-weight="700" font-family="sans-serif">${noteName(m)}</text>`;
+        ? `<circle cx="22" cy="${y}" r="13" fill="${noteColor(m)}"/><text x="22" y="${y + 4}" fill="#1a1208" font-size="11" font-weight="800" text-anchor="middle" font-family="sans-serif">${noteName(m)}</text>`
+        : `<text x="12" y="${y + 4}" fill="${noteColor(m)}" font-size="12" font-weight="700" font-family="sans-serif">${noteName(m)}</text>`;
     }).join('')}</svg>`;
     // сдвиг: держим в кадре ноты текущего и следующего такта; двигаем, только когда они выходят за край
     const fw = (W - 70) / (frets + 0.5);
@@ -973,8 +990,14 @@ export function renderPlayer(view, song, onMeta = null) {
     if (!near.length) return;
     const vw = scroller.clientWidth, sl = scroller.scrollLeft;
     const lo = xOf(Math.min(...near)) - fw * k * 0.7, hi = xOf(Math.max(...near)) + fw * k * 0.7;
-    if (lo < sl + (sl > 0 ? 40 : 0) || hi > sl + vw) {
-      const left = hi - lo > vw - 40 ? lo - 40 : lo - 40 - (vw - 40 - (hi - lo)) * 0.35;
+    // текущая нота (с запасом под подпись бенда) должна быть в кадре всегда
+    const curF = (cur?.notes || []).map((x) => x.f).filter((f) => f > 0);
+    const cLo = curF.length ? xOf(Math.min(...curF)) - 60 : null, cHi = curF.length ? xOf(Math.max(...curF)) + 70 : null;
+    const curOut = cLo != null && (cLo < sl + (sl > 0 ? 40 : 0) || cHi > sl + vw);
+    if (lo < sl + (sl > 0 ? 40 : 0) || hi > sl + vw || curOut) {
+      let left = hi - lo > vw - 40 ? lo - 40 : lo - 40 - (vw - 40 - (hi - lo)) * 0.35;
+      // весь такт не помещается — сдвигаем так, чтобы текущая нота не уходила за край
+      if (cLo != null && (cHi > left + vw || cLo < left + 40)) left = cHi > left + vw ? cHi - vw : cLo - 40;
       scroller.scrollTo({ left: Math.max(0, Math.round(left)), behavior: pos.playing ? 'smooth' : 'auto' });
     }
   }

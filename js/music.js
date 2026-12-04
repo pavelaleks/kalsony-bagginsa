@@ -3,6 +3,16 @@
 export const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 export const NOTE_RU = { C: 'До', 'C#': 'До#', D: 'Ре', 'D#': 'Ре#', E: 'Ми', F: 'Фа', 'F#': 'Фа#', G: 'Соль', 'G#': 'Соль#', A: 'Ля', 'A#': 'Ля#', B: 'Си' };
 export const noteName = (midi) => NOTE_NAMES[((midi % 12) + 12) % 12];
+// Цвет ноты по названию (как в обучающих приложениях): одна и та же нота везде одного цвета; диез — цвет своей ноты
+export const NOTE_COLORS = { C: '#b38cff', D: '#ff6fc0', E: '#ff5d5d', F: '#ff9b40', G: '#ffd23f', A: '#3fd17a', B: '#45b8ff' };
+export const noteColor = (midi) => NOTE_COLORS[noteName(midi)[0]];
+// бенд: величина в четвертях тона (4 = тон) → «½ тона», «1 тон»
+export const bendAmount = (q) => ({ 1: '¼ тона', 2: '½ тона', 3: '¾ тона', 4: '1 тон', 5: '1¼ тона', 6: '1½ тона', 8: '2 тона' })[Math.round(q)] || `${Math.round(q) / 4} тона`;
+export function bendLabel(b) {
+  const v = b.pts.map((p) => p.value), peak = Math.max(...v), a = bendAmount(peak);
+  return { 2: `подтяжка ${a}`, 3: 'опустить', 4: `подтяжка ${a} и назад`, 5: `держать ${a}`, 6: `заранее ${a}`,
+    7: `заранее ${bendAmount(v[0])} → ${a}`, 8: `заранее ${a}, опустить` }[b.type] || `подтяжка ${a}`;
+}
 export const noteNameOct = (midi) => noteName(midi) + (Math.floor(midi / 12) - 1);
 export const nameToPc = (n) => {
   const m = /^([A-G])(#|b)?/.exec(n);
@@ -97,7 +107,9 @@ export function chordMidis(chord, tuning = TUNINGS.guitar.strings) {
 
 // ---------- SVG: гриф ----------
 // opts: tuning (тонкая->толстая), frets, marks: [{s (1..n, 1=тонкая), f, color, label, ring, opacity, r}]
-export function fretboardSVG({ tuning = TUNINGS.guitar.strings, frets = 15, marks = [], showOpenNames = true, startFret = 0, leftHanded = false, onClickData = false, activeStrings = [], activeColor = '#ffb547' } = {}) {
+// sounding: [{ s, f, color, secs }] — звучащая часть струны (от пальца к корпусу), гаснет за время ноты (secs; 0 — без анимации)
+// hiFrets: номера ладов, которые подсветить; метки: pulse — круги от текущей ноты, bend: { pts, type, secs } — подтяжка струны
+export function fretboardSVG({ tuning = TUNINGS.guitar.strings, frets = 15, marks = [], showOpenNames = true, startFret = 0, leftHanded = false, onClickData = false, activeStrings = [], activeColor = '#ffb547', sounding = [], hiFrets = [] } = {}) {
   const n = tuning.length;
   const W = 100 + (frets - startFret) * 58;
   const pad = 22;
@@ -122,7 +134,8 @@ export function fretboardSVG({ tuning = TUNINGS.guitar.strings, frets = 15, mark
   for (let f = startFret; f <= frets; f++) {
     const x = f === startFret ? x0 : fx(f);
     o += `<line x1="${x}" y1="${pad - 10}" x2="${x}" y2="${pad + sp * (n - 1) + 10}" stroke="${f === 0 ? '#e8dccb' : '#7d6a58'}" stroke-width="${f === 0 ? 6 : 2}"/>`;
-    if (f > 0 && (inl.includes(f) || f === 12 || f === 1)) o += `<text x="${fx(f) - fw / 2}" y="${H - 2}" fill="#7d6a58" font-size="11" text-anchor="middle" font-family="sans-serif">${f}</text>`;
+    if (f > 0 && hiFrets.includes(f)) o += `<text x="${fx(f) - fw / 2}" y="${H - 1}" fill="#fff" font-size="13" font-weight="800" text-anchor="middle" font-family="sans-serif">${f}</text>`;
+    else if (f > 0 && (inl.includes(f) || f === 12 || f === 1)) o += `<text x="${fx(f) - fw / 2}" y="${H - 2}" fill="#7d6a58" font-size="11" text-anchor="middle" font-family="sans-serif">${f}</text>`;
   }
   // струны
   for (let s = 1; s <= n; s++) {
@@ -130,7 +143,16 @@ export function fretboardSVG({ tuning = TUNINGS.guitar.strings, frets = 15, mark
     const act = activeStrings.includes(s);
     if (act) o += `<line x1="${x0 - 6}" y1="${sy(s)}" x2="${fx(frets)}" y2="${sy(s)}" stroke="${activeColor}" stroke-width="${w + 7}" opacity="0.28" stroke-linecap="round"/>`;
     o += `<line x1="${x0 - 6}" y1="${sy(s)}" x2="${fx(frets)}" y2="${sy(s)}" stroke="${act ? activeColor : '#cdbba5'}" stroke-width="${act ? w + 1.5 : w}"/>`;
-    if (showOpenNames) o += `<text x="12" y="${sy(s) + 4}" fill="${act ? activeColor : '#a89a8b'}" font-size="12" font-weight="700" font-family="sans-serif">${noteName(tuning[s - 1])}</text>`;
+    if (showOpenNames) o += `<text x="12" y="${sy(s) + 4}" fill="${act ? activeColor : noteColor(tuning[s - 1])}" font-size="12" font-weight="700" font-family="sans-serif">${noteName(tuning[s - 1])}</text>`;
+  }
+  // звучащая часть струны: от прижатого лада к корпусу (у открытой — вся), гаснет, пока нота звучит
+  for (const z of sounding) {
+    if (z.f > 0 && (z.f < startFret || z.f > frets)) continue;
+    const w = 1 + (z.s - 1) * (n > 4 ? 0.45 : 0.7);
+    const x1 = z.f > 0 ? noteX(z.f) : x0 - 6;
+    const fade = z.secs > 0 ? `<animate attributeName="opacity" from="0.95" to="0.18" dur="${z.secs.toFixed(2)}s" fill="freeze"/>` : '';
+    o += `<g opacity="${z.secs > 0 ? 0.95 : 0.7}">${fade}<line x1="${x1}" y1="${sy(z.s)}" x2="${fx(frets)}" y2="${sy(z.s)}" stroke="${z.color}" stroke-width="${w + 8}" opacity="0.3" stroke-linecap="round"/>`
+      + `<line x1="${x1}" y1="${sy(z.s)}" x2="${fx(frets)}" y2="${sy(z.s)}" stroke="${z.color}" stroke-width="${w + 1.5}"/></g>`;
   }
   // кликабельные зоны
   if (onClickData) {
@@ -149,6 +171,8 @@ export function fretboardSVG({ tuning = TUNINGS.guitar.strings, frets = 15, mark
     const cx = noteX(m.f);
     const r = m.r || 11;
     const op = m.opacity ?? 1;
+    if (m.bend) { o += bendSVG(m, { cx, y: sy(m.s), x0, xEnd: fx(frets), n, sp, w: 1 + (m.s - 1) * (n > 4 ? 0.45 : 0.7), leftHanded }); continue; }
+    if (m.pulse) o += `<circle cx="${cx}" cy="${sy(m.s)}" r="${r}" fill="none" stroke="${m.color}" stroke-width="2.5" pointer-events="none"><animate attributeName="r" values="${r};${r + 14}" dur="0.9s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.8;0" dur="0.9s" repeatCount="indefinite"/></circle>`;
     if (m.f === 0 && !m.ring) {
       // открытая струна — пустое кольцо над порожком (не зажимать), подпись цветом кольца
       o += `<circle cx="${cx}" cy="${sy(m.s)}" r="${r}" fill="#14110f" stroke="${m.color || '#ffb547'}" stroke-width="3" opacity="${op}" pointer-events="none"/>`;
@@ -165,6 +189,37 @@ export function fretboardSVG({ tuning = TUNINGS.guitar.strings, frets = 15, mark
     }
   }
   return o + '</svg>';
+}
+
+// Подтяжка (бенд): струна уводится вбок от своей линии на величину бенда, как пальцем.
+// Тонкие струны (верхние) тянутся к толстым, толстые — к тонким. Во время игры движение идёт по точкам бенда из таба.
+function bendSVG(m, { cx, y, x0, xEnd, n, sp, w, leftHanded }) {
+  const { pts, secs } = m.bend;
+  const dir = m.s <= n / 2 ? 1 : -1;
+  const K = sp * 0.24; // смещение на четверть тона
+  let list = pts.map((p) => [Math.min(1, Math.max(0, p.offset / 60)), p.value]);
+  if (!list.length) list = [[0, 0]];
+  if (list[0][0] > 0) list.unshift([0, list[0][1]]);
+  if (list[list.length - 1][0] < 1) list.push([1, list[list.length - 1][1]]);
+  for (let i = 1; i < list.length; i++) if (list[i][0] <= list[i - 1][0]) list[i][0] = Math.min(1, list[i - 1][0] + 0.001);
+  list[list.length - 1][0] = 1;
+  const peak = Math.max(...list.map((p) => p[1]));
+  const dy = (v) => dir * Math.min(v, 7) * K;
+  const path = (v) => `M ${x0 - 6} ${y} L ${cx} ${y + dy(v)} L ${xEnd} ${y}`;
+  const still = list.every((p) => p[1] === list[0][1]);
+  const anim = (attr, f) => (secs > 0 && !still ? `<animate attributeName="${attr}" values="${list.map((p) => f(p[1])).join(';')}" keyTimes="${list.map((p) => p[0].toFixed(3)).join(';')}" dur="${secs.toFixed(2)}s" fill="freeze"/>` : '');
+  const v0 = secs > 0 && !still ? list[0][1] : peak;
+  const c = m.color || '#ffb547';
+  let o = `<circle cx="${cx}" cy="${y}" r="${(m.r || 14) - 3}" fill="none" stroke="${c}" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.7"/>`;
+  o += `<path d="${path(v0)}" fill="none" stroke="${c}" stroke-width="${w + 8}" opacity="0.28" stroke-linejoin="round">${anim('d', path)}</path>`;
+  o += `<path d="${path(v0)}" fill="none" stroke="${c}" stroke-width="${w + 1.5}" stroke-linejoin="round">${anim('d', path)}</path>`;
+  o += `<circle cx="${cx}" cy="${y + dy(v0)}" r="${m.r || 14}" fill="${c}">${anim('cy', (v) => y + dy(v))}</circle>`;
+  const flip = leftHanded ? `transform="translate(${cx * 2} 0) scale(-1 1)"` : '';
+  o += `<text x="${cx}" y="${y + dy(v0) + 4}" fill="${m.ink || '#1a1208'}" font-size="11" font-weight="800" text-anchor="middle" font-family="sans-serif" ${flip}>${anim('y', (v) => y + dy(v) + 4)}${m.label ?? ''}</text>`;
+  // подпись: что делать — с той стороны, куда тянем
+  const ly = y + dir * (Math.min(peak, 7) * K + (m.r || 14) + 12) + 4;
+  o += `<text x="${cx}" y="${ly}" fill="#fff" stroke="#14110f" stroke-width="3" paint-order="stroke" font-size="12" font-weight="800" text-anchor="middle" font-family="sans-serif" ${flip}>${m.bendText || ''}</text>`;
+  return o;
 }
 
 // ---------- SVG: аккордовая диаграмма (вертикальная) ----------
