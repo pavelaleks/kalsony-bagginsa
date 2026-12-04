@@ -1004,3 +1004,4 @@ body.score-full-on { overflow: hidden; }
 .home-tip { margin-bottom: 18px; }
 .home-tip > .row:first-child { flex-wrap: nowrap; align-items: center; }
 .home-tip h2 { font-size: 18px; margin: 0; }
+.home-ready { margin: 0; font-weight: 700; color: var(--good, #5fd38d); }

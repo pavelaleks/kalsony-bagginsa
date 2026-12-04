@@ -43,7 +43,9 @@ async function acceptInvite(text) {
 }
 
 // ---------- Песни ----------
-async function renderSongs(alive = () => true) {
+const HOME_PREP = 'kb-home-prep';
+const isStandalone = () => !!navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+async function renderSongs(alive = () => true, { homeReady = false } = {}) {
   const st = getState();
   // всё нужное грузим параллельно, а не по очереди
   const [allList, unlockedNow, lineupPre] = await Promise.all([allSongs(), isUnlocked(), loadLineup()]);
@@ -66,7 +68,7 @@ async function renderSongs(alive = () => true) {
       ${songs.map((s) => songCard(s)).join('') || '<div class="empty">Пока пусто — добавьте первую песню</div>'}
     </div>` : '';
   // iPhone/iPad в Safari (не со значка): у значка своя память, поэтому ключи «зашиваем» в его адрес
-  const homeTip = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches && !localStorage.getItem('kb-home-tip-off');
+  const homeTip = homeReady || (/iPhone|iPad/.test(navigator.userAgent) && !isStandalone() && !localStorage.getItem('kb-home-tip-off'));
   let last = null;
   try { last = JSON.parse(localStorage.getItem('kb-last') || 'null'); } catch {}
   if (last && !visible.some((x) => x.id === last.id)) last = null;
@@ -88,8 +90,8 @@ async function renderSongs(alive = () => true) {
     ${homeTip && (!locked || groups.size) ? `<div class="card grid home-tip" id="homeTip">
       <div class="row"><h2>📲 Поставить на экран «Домой»</h2><span class="spacer"></span><button class="btn small ghost" id="homeTipX" title="Скрыть">✕</button></div>
       <p class="muted small">Значок откроется сразу с вашими песнями — ссылку вставлять не придётся.</p>
-      <button class="btn primary" id="homePrep" style="min-height:48px">📲 Подготовить значок</button>
-      <p class="small" id="homeMsg" hidden>Теперь внизу Safari нажмите <b>«Поделиться» ⬆</b> → <b>«На экран Домой»</b> → <b>«Добавить»</b>. Через минуту адрес страницы вернётся к обычному.<br><span class="muted">В адресе сейчас ваши ключи — не отправляйте эту страницу никому через «Поделиться».</span></p>
+      ${homeReady ? '<p class="home-ready">✅ Готово — ключи в адресе страницы.</p>' : '<button class="btn primary" id="homePrep" style="min-height:48px">📲 Подготовить значок</button>'}
+      <p class="small" id="homeMsg" ${homeReady ? '' : 'hidden'}>Теперь внизу Safari нажмите <b>«Поделиться» ⬆</b> → <b>«На экран Домой»</b> → <b>«Добавить»</b>. Через минуту адрес страницы вернётся к обычному.<br><span class="muted">В адресе сейчас ваши ключи — не отправляйте эту страницу никому через «Поделиться».</span></p>
     </div>` : ''}
     ${last ? `<a class="card continue-card" href="#/song/${encodeURIComponent(last.id)}/resume">
       <span class="continue-play">▶</span>
@@ -119,10 +121,11 @@ async function renderSongs(alive = () => true) {
   `;
   view.querySelector('#homeTipX')?.addEventListener('click', () => { localStorage.setItem('kb-home-tip-off', '1'); view.querySelector('#homeTip').remove(); });
   view.querySelector('#homePrep')?.addEventListener('click', () => {
-    // iPhone берёт для значка адрес текущей страницы — на минуту кладём в него ключи (только дополняют, ничего не затирают)
-    history.replaceState(null, '', transferLink({ fill: true }));
-    view.querySelector('#homeMsg').hidden = false;
-    setTimeout(() => { if (/#\/join\/t\./.test(location.hash)) history.replaceState(null, '', location.pathname + '#/songs'); }, 60000);
+    // iPhone берёт для значка адрес, с которым страница загрузилась, — перезагружаем её по адресу с ключами
+    // (при запуске со значка они только дополняют недостающее, ничего не затирают)
+    sessionStorage.setItem(HOME_PREP, String(Date.now()));
+    location.replace(transferLink({ fill: true }));
+    location.reload();
   });
   view.querySelector('#moreForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -231,14 +234,22 @@ async function route() {
   const my = ++routeId;
   if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
   const [, page = 'songs', arg, mode] = (location.hash || '#/songs').split('/');
+  let homeReady = false;
   if (page === 'join') {
-    // ссылка-приглашение: .../#/join/<ключ> — открываем песни и убираем ключ из адресной строки
-    history.replaceState(null, '', location.pathname + '#/songs');
     const invite = decodeURIComponent(arg || '');
+    // «Подготовить значок»: страница только что загружена по адресу с ключами — iPhone возьмёт для значка
+    // именно адрес загрузки, поэтому оставляем его в строке на минуту
+    homeReady = /^t\./.test(invite) && !isStandalone() && Date.now() - (+sessionStorage.getItem(HOME_PREP) || 0) < 120000;
+    // ссылка-приглашение: .../#/join/<ключ> — открываем песни и убираем ключ из адресной строки
+    if (!homeReady) history.replaceState(null, '', location.pathname + '#/songs');
     view.innerHTML = '<div class="boot">Открываю песни…</div>';
     const r = await acceptInvite(invite);
-    if (!r.quiet) toast(r.ok && !/^t\.|^s\./.test(invite) ? 'Добро пожаловать! ' + r.msg : r.msg);
-    return route();
+    if (!r.quiet && !homeReady) toast(r.ok && !/^t\.|^s\./.test(invite) ? 'Добро пожаловать! ' + r.msg : r.msg);
+    if (!homeReady) return route();
+    if (my !== routeId) return;
+    setTimeout(() => { if (/#\/join\//.test(location.hash)) history.replaceState(null, '', location.pathname + '#/songs'); }, 60000);
+    view.innerHTML = '';
+    return renderSongs(() => my === routeId, { homeReady: true });
   }
   document.querySelectorAll('.nav-link').forEach((a) => a.classList.toggle('active', a.dataset.route === (page === 'song' ? 'songs' : page === 'drums' ? 'learn' : page)));
   document.body.dataset.page = page; // на телефоне в плеере нижнее меню прячется, место отдаём сцене
