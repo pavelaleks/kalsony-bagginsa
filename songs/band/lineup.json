@@ -265,6 +265,27 @@
         "from": 57,
         "to": 198,
         "note": "барабаны"
+      },
+      {
+        "member": "pavel",
+        "track": 5,
+        "from": 9,
+        "to": 24,
+        "note": "губная гармошка"
+      },
+      {
+        "member": "pavel",
+        "track": 5,
+        "from": 56,
+        "to": 72,
+        "note": "губная гармошка"
+      },
+      {
+        "member": "pavel",
+        "track": 5,
+        "from": 104,
+        "to": 120,
+        "note": "губная гармошка"
       }
     ]
   }

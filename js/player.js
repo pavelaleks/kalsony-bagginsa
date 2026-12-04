@@ -9,6 +9,30 @@ import { fretboardSVG, fretboardVerticalSVG, chordDiagramSVG, pianoSVG, findChor
 
 const TPQ = 960; // тиков на четверть
 const AUDIO_BUFFER_MS = 800;
+// Губная гармошка (диатоническая, строй Рихтера, «До» — C): какое отверстие и выдох/вдох даёт каждую ноту.
+// Запись как в табах для гармошки: «5» — выдох в 5-е отверстие, «-6» — вдох, «-3'» — вдох с бендом на полтона.
+const HARP_BLOW = [60, 64, 67, 72, 76, 79, 84, 88, 91, 96];
+const HARP_DRAW = [62, 67, 71, 74, 77, 81, 83, 86, 89, 93];
+const HARP_MAP = (() => {
+  const m = new Map();
+  const add = (midi, h, draw, bend) => { if (!m.has(midi)) m.set(midi, { h, draw, bend }); };
+  HARP_BLOW.forEach((n, i) => add(n, i + 1, false, 0));
+  HARP_DRAW.forEach((n, i) => add(n, i + 1, true, 0));
+  HARP_DRAW.forEach((n, i) => { if (i < 6) for (let b = 1; n - b > HARP_BLOW[i]; b++) add(n - b, i + 1, true, b); });
+  HARP_BLOW.forEach((n, i) => { if (i >= 7) for (let b = 1; n - b > HARP_DRAW[i]; b++) add(n - b, i + 1, false, b); });
+  return m;
+})();
+const isHarpTrack = (t) => t.playbackInfo.program === 22 || /harmonica|гармон|гармош/i.test(t.name);
+const harpLabel = (x) => (x ? `${x.draw ? '-' : ''}${x.h}${"'".repeat(x.bend)}` : '?');
+// октава, в которой партия ложится на гармошку «До» удобнее всего (без бендов)
+function harpShift(midis) {
+  let best = 0, bestScore = -1;
+  for (const sh of [0, 12, -12, 24]) {
+    const sc = midis.reduce((a, m) => { const x = HARP_MAP.get(m + sh); return a + (!x ? 0 : x.bend ? 1 : 3); }, 0);
+    if (sc > bestScore) { bestScore = sc; best = sh; }
+  }
+  return best;
+}
 const ROLE_COLOR = { rhythm: '#ffb547', lead: '#ff7a45', bass: '#46d1c0', drums: '#b48cff', keys: '#6fa8ff', vocals: '#ff8fc7' };
 // телефон: узкий экран или телефон боком (низкий экран)
 const isMobile = () => matchMedia('(max-width: 820px), (max-height: 500px) and (orientation: landscape)').matches;
@@ -309,10 +333,10 @@ export function renderPlayer(view, song, onMeta = null) {
   // В «Учить» у гитары и баса — только табулатура (без нотного стана): вдвое меньше места, крупнее цифры
   const isTabTrack = (i) => {
     const st0 = score?.tracks[i]?.staves[0];
-    return !!st0 && !st0.isPercussion && !!st0.tuning?.length && !['keys', 'vocals'].includes(roles[i]);
+    return !!st0 && !harp[i] && !st0.isPercussion && !!st0.tuning?.length && !['keys', 'vocals'].includes(roles[i]);
   };
   function renderTrack(i) {
-    const prof = viewMode === 'learn' && isTabTrack(i) ? alphaTab.StaveProfile.Tab : alphaTab.StaveProfile.Default;
+    const prof = harp[i] ? alphaTab.StaveProfile.Score : viewMode === 'learn' && isTabTrack(i) ? alphaTab.StaveProfile.Tab : alphaTab.StaveProfile.Default;
     const scale = isMobile() ? TAB_SIZES[tabSize] : 0.95;
     if (api.settings.display.staveProfile !== prof || api.settings.display.scale !== scale) {
       api.settings.display.staveProfile = prof;
@@ -321,8 +345,21 @@ export function renderPlayer(view, song, onMeta = null) {
     }
     api.renderTracks([score.tracks[i]]);
   }
+  let harp = {}; // дорожки губной гармошки: { shift } — на сколько полутонов выше записи играть
   api.scoreLoaded.on((s) => {
     score = s;
+    harp = {};
+    s.tracks.forEach((t, i) => {
+      if (!isHarpTrack(t)) return;
+      const beats = t.staves[0].bars.flatMap((b) => b.voices.flatMap((v) => v.beats));
+      const shift = harpShift(beats.flatMap((be) => be.notes.filter((n) => !n.isTieDestination).map((n) => n.realValue)));
+      harp[i] = { shift };
+      // над нотами — номера отверстий
+      beats.forEach((be) => {
+        const ns = be.notes.filter((n) => !n.isTieDestination);
+        if (ns.length) be.text = ns.map((n) => harpLabel(HARP_MAP.get(n.realValue + shift))).join(' ');
+      });
+    });
     if (song.local !== false && song.format !== 'tex' && s.title && onMeta) onMeta(s.title, s.artist);
     const guessed = guessRoles(s);
     roles = s.tracks.map((_, i) => ss.roles[i] || guessed[i]);
@@ -815,6 +852,7 @@ export function renderPlayer(view, song, onMeta = null) {
       return;
     }
     playerEl.classList.remove('is-drum');
+    if (harp[viewTrack]) { harpViz(el, cur, next, color); return; }
     const tuning = staff.tuning;
     if (!tuning || !tuning.length || role === 'keys' || role === 'vocals') {
       const all = timeline.flatMap((x) => x.notes.map((n) => n.midi));
@@ -866,6 +904,29 @@ export function renderPlayer(view, song, onMeta = null) {
     el.innerHTML = vertical
       ? `<div class="vneck">${fretboardVerticalSVG({ tuning, frets, startFret, big: neckZoom, marks, activeStrings, activeColor: color })}</div>`
       : `<div class="fb-wrap">${fretboardSVG({ tuning, frets, startFret, marks, activeStrings, activeColor: color })}</div>`;
+  }
+
+  // Губная гармошка: 10 отверстий, сверху ноты выдоха, снизу — вдоха; горит то, во что дуть сейчас
+  function harpViz(el, cur, next, color) {
+    const sh = harp[viewTrack].shift;
+    const pick = (ev) => (ev?.notes || []).map((n) => HARP_MAP.get(n.midi + sh)).filter(Boolean);
+    const now = pick(cur), nx = pick(next);
+    const W = 36, X0 = 8, Y = 30, H = 34;
+    let svg = `<svg viewBox="0 0 ${X0 * 2 + W * 10} 96" class="harp-svg">`;
+    svg += `<rect x="${X0 - 4}" y="${Y - 4}" width="${W * 10 + 8}" height="${H + 8}" rx="8" fill="#2a2420" stroke="#5b4e44"/>`;
+    for (let h = 1; h <= 10; h++) {
+      const x = X0 + (h - 1) * W;
+      const on = now.find((n) => n.h === h), soon = nx.find((n) => n.h === h);
+      svg += `<text x="${x + W / 2}" y="${Y - 10}" class="harp-note${on && !on.draw ? ' on' : ''}" text-anchor="middle">${noteName(HARP_BLOW[h - 1] - sh)}</text>`;
+      svg += `<text x="${x + W / 2}" y="${Y + H + 20}" class="harp-note${on && on.draw ? ' on' : ''}" text-anchor="middle">${noteName(HARP_DRAW[h - 1] - sh)}</text>`;
+      svg += `<rect x="${x + 4}" y="${Y + 4}" width="${W - 8}" height="${H - 8}" rx="5" fill="${on ? color : '#14110f'}" ${soon && !on ? 'stroke="#f1e9df" stroke-dasharray="4 3" stroke-width="2"' : ''}/>`;
+      svg += `<text x="${x + W / 2}" y="${Y + H / 2 + 6}" text-anchor="middle" class="harp-num${on ? ' on' : ''}">${h}</text>`;
+    }
+    svg += '</svg>';
+    const say = now.length
+      ? `<b style="color:${color}">${now.map(harpLabel).join(' ')}</b> ${now[0].draw ? 'вдох ↓' : 'выдох ↑'}${now.some((n) => n.bend) ? ' · бенд' : ''}`
+      : nx.length ? `<span class="muted">дальше: <b>${nx.map(harpLabel).join(' ')}</b></span>` : '<span class="muted">пауза</span>';
+    el.innerHTML = `<div class="harp"><div class="harp-now">${say}<span class="muted harp-key">гармошка До (C)${sh === 12 ? ', на октаву выше записи' : sh === -12 ? ', на октаву ниже записи' : ''}</span></div>${svg}</div>`;
   }
 
   // «Учить» на телефоне: гриф всегда одного размера (лады не сжимаются и не растягиваются),
@@ -1303,6 +1364,8 @@ export function renderPlayer(view, song, onMeta = null) {
     const mineNow = now.filter((p) => p.member === me);
     // моя партия перешла на другую дорожку (например, с перебора на соло) — переключаем гриф и табы.
     // Только в момент перехода: если человек сам открыл чужую дорожку (👁), не мешаем.
+    // у одного человека две партии сразу (бас и вставка гармошки) — главнее короткая вставка
+    mineNow.sort((a, b) => (a.to - a.from) - (b.to - b.from));
     const seg = mineNow[0] || null;
     const myTracks = new Set(myParts().map((p) => p.track));
     const switched = seg && seg.track !== viewTrack && myTracks.has(viewTrack); // смотрю свою дорожку, а играть надо на другой
@@ -1317,7 +1380,8 @@ export function renderPlayer(view, song, onMeta = null) {
     if (me) {
       if (mineNow.length) {
         const p = mineNow[0];
-        status = `<b class="you">▶ ${esc(memberName(me))}${p.note ? ' — ' + esc(p.note) : ''}</b> <span class="muted">до такта ${p.to}</span>`;
+        const notes = mineNow.map((x) => x.note).filter(Boolean).join(' + ');
+        status = `<b class="you">▶ ${esc(memberName(me))}${notes ? ' — ' + esc(notes) : ''}</b> <span class="muted">до такта ${p.to}</span>`;
       } else {
         const next = myParts().filter((p) => p.from > bar).sort((a, b) => a.from - b.from)[0];
         status = next
@@ -1890,7 +1954,7 @@ export function renderPlayer(view, song, onMeta = null) {
         const text = song.text ?? (await (await fetch(song.file)).text());
         api.tex(text);
       } else {
-        const data = song.data ?? (song.space ? await decryptSpaceFile(song.space, song.file) : song.encrypted ? await decryptFile(song.file) : await (await fetch(song.file)).arrayBuffer());
+        const data = song.data ?? (song.space ? await decryptSpaceFile(song.space, song.file) : song.encrypted ? await decryptFile(song.file + (song.rev ? `?v=${song.rev}` : '')) : await (await fetch(song.file)).arrayBuffer());
         api.load(data instanceof ArrayBuffer ? new Uint8Array(data) : data);
       }
     } catch (err) {

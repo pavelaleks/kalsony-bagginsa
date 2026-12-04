@@ -984,3 +984,14 @@ body.score-full-on { overflow: hidden; }
   #roleChips .chip .role-dot { display: none; }
   #roleChips .chip { padding: 8px 2px; font-size: 14px; }
 }
+
+/* Губная гармошка: схема 10 отверстий вместо грифа */
+.harp { padding: 6px 4px 2px; }
+.harp-now { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 15px; padding: 0 4px 4px; }
+.harp-now b { font-size: 22px; }
+.harp-key { margin-left: auto; font-size: 12px; }
+.harp-svg { width: 100%; max-width: 560px; display: block; margin: 0 auto; }
+.harp-note { font-size: 11px; fill: #9c8f84; }
+.harp-note.on { fill: #fff; font-weight: 700; }
+.harp-num { font-size: 14px; font-weight: 700; fill: #f1e9df; }
+.harp-num.on { fill: #14110f; }

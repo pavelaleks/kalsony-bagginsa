@@ -52,6 +52,8 @@
     "tempo": 120,
     "source": "Songsterr",
     "songsterr": "https://www.songsterr.com/a/wsa/tab-s2370986",
+    "rev": 2,
+    "harmonica": "https://www.songsterr.com/a/wsa/tab-s87830",
     "file": "songs/band/moy-rok-n-roll-songsterr.enc",
     "format": "binary",
     "encrypted": true
