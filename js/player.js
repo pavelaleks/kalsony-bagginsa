@@ -170,6 +170,15 @@ export function renderPlayer(view, song, onMeta = null) {
         <div class="row" style="margin-bottom:8px"><h3>Части песни</h3><span class="spacer"></span><span class="muted small">тап — перейти, ещё тап — зациклить</span></div>
         <div class="sections" id="sections"></div>
       </div>
+      <div class="card" id="lyrShiftCard" hidden>
+        <div class="row" style="margin-bottom:6px"><h3>🎤 Слова</h3><span class="spacer"></span><span class="muted small">если подсветка спешит или опаздывает</span></div>
+        <div class="row lyr-shift">
+          <button class="btn small" data-ls="-50" title="Слова раньше">◀ раньше</button>
+          <b id="lyrShiftVal">0 мс</b>
+          <button class="btn small" data-ls="50" title="Слова позже">позже ▶</button>
+          <button class="btn small" data-ls="0" title="Сбросить">↺</button>
+        </div>
+      </div>
       <div class="card">
         <div class="row" style="margin-bottom:6px"><h3>Партии</h3><span class="spacer"></span><span class="muted small">👁 — показать табы</span></div>
         <div id="mixer"></div>
@@ -629,6 +638,8 @@ export function renderPlayer(view, song, onMeta = null) {
       line.end = w.tick + w.dur;
     }
     $('lyrToggle').hidden = false;
+    $('lyrShiftCard').hidden = false;
+    showLyrShift();
     $('lyrToggle').classList.toggle('on', lyrOn);
     $('lyrics').hidden = !lyrOn;
     $('stage').classList.toggle('has-lyrics', lyrOn);
@@ -640,8 +651,24 @@ export function renderPlayer(view, song, onMeta = null) {
     const cls = cur == null ? '' : i < cur ? 'sung' : i === cur ? 'now' : '';
     return `<span class="${cls}">${t}</span>${glue ? '' : ' '}`;
   }).join('');
+  // Сдвиг слов для этой песни (мс, «+» — слова позже): певец часто поёт чуть позади сетки таба,
+  // а блютус-наушники запаздывают со звуком — подсветка тогда спешит. Запоминается на этом устройстве.
+  const LYR_SHIFT = 'kb-lyr-shift:' + song.id;
+  let lyrShift = +(localStorage.getItem(LYR_SHIFT) || 0);
+  function showLyrShift() {
+    $('lyrShiftVal').textContent = lyrShift === 0 ? '0 мс' : `${lyrShift > 0 ? 'позже на ' : 'раньше на '}${Math.abs(lyrShift)} мс`;
+  }
+  view.querySelectorAll('[data-ls]').forEach((b) => b.addEventListener('click', () => {
+    const d = +b.dataset.ls;
+    lyrShift = d === 0 ? 0 : Math.max(-1000, Math.min(1000, lyrShift + d));
+    if (lyrShift) localStorage.setItem(LYR_SHIFT, lyrShift); else localStorage.removeItem(LYR_SHIFT);
+    showLyrShift();
+    lastLyrKey = '';
+    draw(true);
+  }));
   function drawLyrics(tick) {
     if (!lyrOn || !lyricLines.length) return;
+    if (lyrShift) tick -= (lyrShift * pos.tempo * TPQ) / 60000;
     // текущая строка: та, что звучит, или ближайшая следующая (показываем заранее)
     let li = lyricLines.findIndex((l) => tick < l.end + TPQ / 2);
     if (li < 0) {
