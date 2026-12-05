@@ -294,6 +294,36 @@
         "to": 120,
         "note": "губная гармошка"
       }
+    ],
+    "knockin-songsterr": [
+      {
+        "member": "vitalya",
+        "track": 3,
+        "from": 1,
+        "to": 42,
+        "note": "переборы (12-струнная, Макгуинн)"
+      },
+      {
+        "member": "nikita",
+        "track": 2,
+        "from": 1,
+        "to": 43,
+        "note": "аккорды"
+      },
+      {
+        "member": "pavel",
+        "track": 4,
+        "from": 2,
+        "to": 43,
+        "note": "бас"
+      },
+      {
+        "member": "sergey",
+        "track": 6,
+        "from": 5,
+        "to": 43,
+        "note": "барабаны"
+      }
     ]
   }
 }

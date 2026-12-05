@@ -59,6 +59,18 @@
     "encrypted": true
   },
   {
+    "id": "knockin-songsterr",
+    "title": "Knockin' On Heaven's Door",
+    "artist": "Bob Dylan",
+    "tempo": 69,
+    "key": "G",
+    "source": "Songsterr",
+    "songsterr": "https://www.songsterr.com/a/wsa/bob-dylan-knockin-on-heavens-door-tab-s69238",
+    "file": "songs/band/knockin-songsterr.enc",
+    "format": "binary",
+    "encrypted": true
+  },
+  {
     "id": "riff-smoke-on-the-water",
     "title": "Smoke on the Water",
     "artist": "Deep Purple",
