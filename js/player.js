@@ -944,8 +944,16 @@ export function renderPlayer(view, song, onMeta = null) {
   // следующая нота — белое кольцо, текущая — крупная, с кругами; звучащая часть струны гаснет, пока нота звучит
   function neckMarks({ cur, next, chordEv, role, color, tuning }) {
     const marks = [];
-    if (tuning.length === 6 && chordEv && role !== 'lead') {
-      chordShape(chordEv)?.frets.forEach((f, i) => { if (f > 0) marks.push({ s: i + 1, f, color, ring: true, r: 12, opacity: 0.3 }); });
+    // бледная аппликатура аккорда — только если ЭТА партия сама играет аккорды в этом такте,
+    // иначе это чужие аккорды (ритм-гитары) и они только отвлекают
+    if (tuning.length === 6 && chordEv && role !== 'lead' && bars.length) {
+      const bi = barIdxAt(cur ? cur.tick : curTick());
+      const from = bars[bi].start, to = bars[bi].end;
+      let chordy = false;
+      for (let i = Math.max(0, findIdx(timeline, from - 1)); i < timeline.length && timeline[i].tick < to && !chordy; i++) {
+        if (timeline[i].tick >= from && timeline[i].notes.filter((n) => !n.dead).length >= 3) chordy = true;
+      }
+      if (chordy) chordShape(chordEv)?.frets.forEach((f, i) => { if (f > 0) marks.push({ s: i + 1, f, color, ring: true, r: 12, opacity: 0.3 }); });
     }
     const curKey = new Set((cur?.notes || []).map((n) => `${n.s}:${n.f}`));
     if (bars.length) {
