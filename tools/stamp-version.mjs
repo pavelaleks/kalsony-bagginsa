@@ -20,4 +20,7 @@ html = html.replace(/\s*<script type="importmap">[\s\S]*?<\/script>/, '');
 html = html.replace(/<script type="module" src="js\/app\.js[^"]*"><\/script>/, `${block}\n  <script type="module" src="js/app.js?v=${v}"></script>`);
 html = html.replace(/href="css\/app\.css[^"]*"/, `href="css/app.css?v=${v}"`);
 writeFileSync(join(root, 'index.html'), html);
+// офлайн-кэш: новое имя = браузер заново скачает весь комплект новой версии, старый удалит
+const sw = readFileSync(join(root, 'sw.js'), 'utf8');
+writeFileSync(join(root, 'sw.js'), sw.replace(/const CACHE = '[^']*';/, `const CACHE = 'kb-${v}';`));
 console.log('версия', v);
