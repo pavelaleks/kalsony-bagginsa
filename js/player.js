@@ -1,6 +1,7 @@
 // Плеер песни: табы (alphaTab), разложение по партиям, живой гриф, бегущая лента, тренажёр скорости.
 import { decryptFile } from './bandlock.js';
 import { decryptSpaceFile } from './spaces.js';
+import { pagesFromSurface, canvasesToPdf, saveFile } from './pdf.js';
 import { voicings } from './theory.js';
 import { micMode, micErrorText } from './music.js';
 import { isLeader, openLineupEditor } from './leader.js';
@@ -1745,31 +1746,58 @@ export function renderPlayer(view, song, onMeta = null) {
     closePrint();
     const ov = document.createElement('div');
     ov.className = 'print-overlay';
+    const part = indexes.length === 1 ? prettyTrack(score.tracks[indexes[0]]?.name, roles[indexes[0]]).title : 'все партии';
+    const fname = `${song.title} — ${part}.pdf`.replace(/[\\/:*?"<>|]/g, '-');
     ov.innerHTML = `
       <div class="print-bar">
-        <b>${esc(song.title)}</b><span class="spacer"></span>
-        <button class="btn primary" data-act="print" disabled>🖨 Сохранить PDF</button>
         <button class="btn" data-act="close">✕ Закрыть</button>
+        <b>${esc(song.title)}</b><span class="spacer"></span>
+        <button class="btn primary" data-act="save" disabled>⬇ Скачать PDF</button>
+        <button class="btn print-only-desk" data-act="print" disabled title="Системная печать">🖨</button>
       </div>
-      <div class="print-status">Готовлю ноты для печати…</div>
-      <div class="print-sheet"></div>`;
+      <div class="print-status">Готовлю ноты…</div>
+      <div class="print-fit"><div class="print-sheet"></div></div>
+      <button class="btn print-close-fab" data-act="close" aria-label="Закрыть">✕</button>`;
     document.body.appendChild(ov);
     document.body.classList.add('printing');
-    printApi = new alphaTab.AlphaTabApi(ov.querySelector('.print-sheet'), {
-      core: { fontDirectory: 'vendor/alphatab/font/', useWorkers: true, enableLazyLoading: false },
-      display: { scale: 0.8, layoutMode: 'page', stretchForce: 0.8 },
+    const sheet = ov.querySelector('.print-sheet'), fit = ov.querySelector('.print-fit');
+    const SHEET_W = 800; // лист всегда одной ширины — как A4; на узком экране показываем уменьшенным
+    const k = Math.min(1, (ov.clientWidth - 16) / SHEET_W);
+    sheet.style.width = SHEET_W + 'px';
+    sheet.style.transform = `scale(${k})`;
+    printApi = new alphaTab.AlphaTabApi(sheet, {
+      core: { engine: 'html5', fontDirectory: 'vendor/alphatab/font/', useWorkers: false, enableLazyLoading: false },
+      display: { scale: 0.9, layoutMode: 'page', stretchForce: 0.8 },
       player: { playerMode: 'Disabled' },
     });
+    let pdf = null;
     printApi.renderFinished.on(() => {
-      ov.querySelector('.print-status').textContent = 'Готово. Нажмите «Сохранить PDF» и выберите «Сохранить как PDF».';
-      ov.querySelector('[data-act="print"]').disabled = false;
+      fit.style.height = Math.ceil(sheet.offsetHeight * k) + 'px';
+      // холсты дорисовываются чуть позже события — даём им кадр
+      setTimeout(() => {
+        fit.style.height = Math.ceil(sheet.offsetHeight * k) + 'px';
+        try {
+          const pages = pagesFromSurface(sheet.querySelector('.at-surface') || sheet);
+          if (!pages.length) throw new Error('нет нот');
+          pdf = canvasesToPdf(pages);
+          ov.querySelector('.print-status').textContent = `Готово: ${pages.length} ${pages.length === 1 ? 'лист' : pages.length < 5 ? 'листа' : 'листов'}. «Скачать PDF» — на телефоне откроется «Поделиться» → «Сохранить в Файлы».`;
+          ov.querySelector('[data-act="save"]').disabled = false;
+        } catch (err) {
+          ov.querySelector('.print-status').textContent = 'Файл не собрался (' + (err?.message || err) + '). Можно распечатать через 🖨.';
+        }
+        ov.querySelector('[data-act="print"]').disabled = false;
+      }, 300);
     });
     printApi.error.on((err) => (ov.querySelector('.print-status').textContent = 'Не получилось подготовить ноты: ' + (err?.message || err)));
     printApi.renderScore(score, indexes);
-    ov.addEventListener('click', (e) => {
+    ov.addEventListener('click', async (e) => {
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'print') window.print();
       if (act === 'close') closePrint();
+      if (act === 'save' && pdf) {
+        const r = await saveFile(pdf, fname);
+        if (r === 'downloaded') toast('PDF скачан');
+      }
     });
   }
   function closePrint() {

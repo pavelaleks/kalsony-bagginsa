@@ -593,19 +593,26 @@ button, a, .chip, .stage, select { touch-action: manipulation; }
 
 /* ---------- Печать / PDF ---------- */
 .print-overlay { position: fixed; inset: 0; z-index: 200; background: #fff; color: #111; overflow: auto; }
-.print-bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; align-items: center; padding: 10px 14px; background: #f3efe8; border-bottom: 1px solid #ddd; }
+.print-bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; align-items: center; padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px; background: #f3efe8; border-bottom: 1px solid #ddd; }
 .print-bar b { color: #111; }
 .print-bar .btn { color: #111; background: #fff; border-color: #ccc; }
 .print-bar .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .print-status { padding: 8px 14px; color: #555; font-size: 14px; }
-.print-sheet { padding: 0 10px 40px; }
+.print-fit { overflow: hidden; margin: 0 8px 90px; }
+.print-sheet { transform-origin: 0 0; background: #fff; }
+.print-sheet .at-cursors, .print-sheet .at-selection { display: none !important; }
+.print-bar b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.print-close-fab { position: fixed; z-index: 3; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 54px; height: 54px; border-radius: 50%; font-size: 22px; color: #111; background: #fff; border: 1px solid #ccc; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+@media (pointer: coarse) { .print-only-desk { display: none; } }
 body.printing { overflow: hidden; }
 @media print {
   @page { size: A4; margin: 12mm; }
   body.printing > *:not(.print-overlay) { display: none !important; }
   body.printing { background: #fff; overflow: visible; }
   .print-overlay { position: static; overflow: visible; }
-  .print-bar, .print-status { display: none !important; }
+  .print-bar, .print-status, .print-close-fab { display: none !important; }
+  .print-fit { height: auto !important; margin: 0; overflow: visible; }
+  .print-sheet { transform: none !important; }
   .at-cursors, .at-cursor-bar, .at-cursor-beat, .at-selection { display: none !important; }
 }
 
